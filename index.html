@@ -60,6 +60,29 @@ input[type=file]{display:none}
 .mb{height:6px;background:var(--track);border-radius:99px;margin-top:6px;overflow:hidden}
 .mb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .8s}
 ul.s{margin:0;padding-left:18px;font-size:14px}
+
+.vw{position:relative;flex:1;min-height:0;overflow:hidden}
+#cam .vw video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.guide{position:absolute;left:50%;top:46%;width:64%;aspect-ratio:3/4;transform:translate(-50%,-50%);border:3px solid #ffffffcc;border-radius:50%;box-shadow:0 0 0 100vmax #0009;pointer-events:none}
+.guide:before{content:"";position:absolute;left:8%;right:8%;top:38%;border-top:2px dashed #6ef0ff}
+.guide:after{content:"";position:absolute;top:6%;bottom:6%;left:50%;border-left:2px dashed #ffffff66}
+.guide.side:after{display:none}
+.hint{position:absolute;left:0;right:0;top:calc(10px + env(safe-area-inset-top,0px));text-align:center;color:#fff;font-size:13px;padding:0 20px;text-shadow:0 1px 4px #000}
+.count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none}
+#cam .btn{padding:10px 12px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:12px}
+.chk input{width:20px;height:20px}
+details{border-top:1px solid var(--border);padding:4px 0}
+summary{font-weight:700;font-size:14px;cursor:pointer;padding:8px 0}
+.cat{display:grid;grid-template-columns:104px 1fr 32px;gap:8px;align-items:center;font-size:13px;margin:9px 0}
+.cat .mb{margin:0}
+.cat b{text-align:right}
+.fix{color:var(--text)!important}
+.kv{font-size:13px;margin:7px 0}
+.kv b{color:var(--accent)}
+.ph{margin:14px 0 2px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.prod a{color:var(--accent);font-size:12px;font-weight:600}
+.tag.rx{color:var(--bad)}.tag.otc,.tag.softmax{color:var(--good)}.tag.midmax{color:var(--warn)}.tag.hardmax{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -71,11 +94,12 @@ ul.s{margin:0;padding-left:18px;font-size:14px}
   <div class="seg" id="sex"><button class="on" data-v="male">Male</button><button data-v="female">Female</button></div>
   <div class="slots" id="slots"></div>
   <p class="note" style="margin-top:10px">Front photo is required: straight on, neutral face, no smile, hair back, flat even light, camera at eye level, arm’s length (not too close). A side profile is optional but unlocks jaw angle and chin and midface projection.</p>
+  <label class="chk"><input type="checkbox" id="age"> I understand this is a blunt, unfiltered analysis and I’m using it at my own risk</label>
   <button class="btn full" id="go" disabled>Analyze, no filter</button>
   <div class="err hide" id="err"></div>
 </div>
 
-<div class="card hide" id="loading"><div class="spin"></div><p class="sub" style="text-align:center;margin:12px 0 0">Measuring landmarks and ratios…</p></div>
+<div class="card hide" id="loading"><div class="spin"></div><p class="sub" style="text-align:center;margin:12px 0 0">Measuring everything and building your plan… this takes 20–40 seconds.</p></div>
 <div id="out" class="hide"></div>
 
 <div class="card">
@@ -85,9 +109,15 @@ ul.s{margin:0;padding-left:18px;font-size:14px}
 </main>
 
 <div id="cam" class="hide">
-  <video id="vid" playsinline muted></video>
+  <div class="vw">
+    <video id="vid" playsinline muted></video>
+    <div class="guide" id="guide"></div>
+    <div class="hint" id="hint"></div>
+    <div class="count" id="count"></div>
+  </div>
   <div class="bar">
     <button class="btn alt" id="cx">Cancel</button>
+    <button class="btn alt" id="tm">⏱ Timer</button>
     <button class="shut" id="snap" aria-label="Capture"></button>
     <button class="btn alt" id="flip">Flip</button>
   </div>
@@ -116,7 +146,7 @@ document.querySelectorAll('#sex button').forEach(b=>b.onclick=()=>{
 async function setBlob(k,blob){
   const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(blob)});
   S.blobs[k]=blob;const pv=$('pv-'+k);pv.textContent='';const im=new Image();im.src=url;pv.appendChild(im);
-  $('go').disabled=!S.blobs.front;$('out').classList.add('hide');err('');
+  $('go').disabled=!ready();$('out').classList.add('hide');err('');
 }
 async function shrinkImg(src){
   const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
@@ -130,27 +160,43 @@ async function fromFile(k,f){
   try{const u=URL.createObjectURL(f);await setBlob(k,await shrinkImg(u))}catch(e){err('Could not read that image.')}
 }
 
+const ready=()=>S.blobs.front&&$('age').checked;
+let timerOn=false,counting=false;
+const HINT={front:'Fit your face in the oval, eyes on the dashed line, look straight at the lens, neutral face, hair back',side:'Turn 90° so your ear sits in the oval, look straight ahead, chin level, neutral face'};
 async function openCam(k){
   target=k;err('');
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw 0;
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:1280}},audio:false});
     const v=$('vid');v.srcObject=stream;v.style.transform=facing==='user'?'scaleX(-1)':'none';
+    $('hint').textContent=HINT[k];$('guide').classList.toggle('side',k==='side');
     $('cam').classList.remove('hide');await v.play();
   }catch(e){
     stopCam();
     err('Live camera is blocked in this view. Allow camera access in your browser settings, or tap Upload and choose Take Photo.');
   }
 }
-function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').classList.add('hide')}
+function stopCam(){counting=false;$('count').textContent='';if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').classList.add('hide')}
 $('cx').onclick=stopCam;
 $('flip').onclick=()=>{const k=target;stopCam();facing=facing==='user'?'environment':'user';openCam(k)};
-$('snap').onclick=async()=>{
+$('tm').onclick=()=>{timerOn=!timerOn;$('tm').textContent=timerOn?'⏱ 3s on':'⏱ Timer'};
+async function shoot(){
   const v=$('vid');if(!v.videoWidth)return;
   const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
   c.getContext('2d').drawImage(v,0,0);
-  const url=c.toDataURL('image/jpeg',.9);stopCam();
-  await setBlob(target,await shrinkImg(url));
+  const url=c.toDataURL('image/jpeg',.9),k=target;stopCam();
+  await setBlob(k,await shrinkImg(url));
+}
+$('snap').onclick=async()=>{
+  if(counting)return;
+  if(timerOn){
+    counting=true;
+    for(let i=3;i>0&&counting;i--){$('count').textContent=i;await new Promise(r=>setTimeout(r,1000))}
+    $('count').textContent='';
+    if(!counting)return;
+    counting=false;
+  }
+  shoot();
 };
 
 
@@ -167,43 +213,96 @@ $('go').onclick=async()=>{
     if(!res.ok)throw new Error(data.error||'Analysis failed.');
     render(data);
   }catch(x){err(x.message||'Analysis failed. Try again with a clear, front-facing photo.')}
-  finally{$('loading').classList.add('hide');$('go').disabled=!S.blobs.front}
+  finally{$('loading').classList.add('hide');$('go').disabled=!ready()}
 };
 
 const n1=v=>(Number(v)||0).toFixed(1);
+const arr=a=>Array.isArray(a)?a:[];
 function card(title){const c=el('div','card');if(title)c.appendChild(el('h2',0,title));return c}
 function item(head,tag,body,extra){
   const d=el('div','it'),h=el('div','h');h.appendChild(el('span',0,head));
-  if(tag)h.appendChild(el('span','tag '+String(tag).toLowerCase(),tag));
+  if(tag)h.appendChild(el('span','tag '+String(tag).toLowerCase().replace(/[^a-z]/g,''),tag));
   d.appendChild(h);if(extra)d.appendChild(extra);if(body)d.appendChild(el('p',0,body));return d;
+}
+function bar(score){
+  const b=el('div','mb'),i=el('i');i.style.width='0%';b.appendChild(i);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{i.style.width=Math.max(0,Math.min(10,Number(score)||0))*10+'%'}));
+  return b;
+}
+function kv(label,val){if(!val)return null;const d=el('div','kv');d.appendChild(el('b',0,label+': '));d.appendChild(document.createTextNode(val));return d}
+function list(title,a){
+  if(!arr(a).length)return null;const w=el('div');w.appendChild(el('div','ph',title));
+  const u=el('ul','s');arr(a).forEach(s=>u.appendChild(el('li',0,s)));w.appendChild(u);return w;
 }
 function render(r){
   if(!r||!r.face_found){err('No clear face found. Use a well-lit, front-facing photo.');return}
   const o=$('out');o.textContent='';
+
   const hero=card();hero.classList.add('hero');
   const p=el('div','psl',n1(r.psl));p.appendChild(el('small',0,' / 8 PSL'));hero.appendChild(p);
   hero.appendChild(el('div','tier',r.tier||''));
   hero.appendChild(el('div','note','Better than about '+(parseInt(r.percentile)||0)+'% of '+S.sex+'s · confidence: '+(r.confidence||'?')));
+  if(r.phenotype)hero.appendChild(el('div','note','Phenotype: '+r.phenotype));
   const pot=el('div','pot');
   [['Now',r.psl],['Natural potential',r.psl_natural],['Max potential',r.psl_max]].forEach(([l,v])=>{const d=el('div');d.appendChild(el('b',0,n1(v)));d.appendChild(el('span',0,l));pot.appendChild(d)});
   hero.appendChild(pot);hero.appendChild(el('p','verdict',r.verdict||''));o.appendChild(hero);
+  if(r.minor_mode){const c=card('Keep in mind');c.appendChild(el('p','note','Faces keep changing through the teens and early 20s, so this is a snapshot, not a ceiling. Looks are a small part of who you are.'));o.appendChild(c)}
 
-  if((r.flaws||[]).length){const c=card('Flaws, ranked');
-    r.flaws.forEach(f=>c.appendChild(item(f.issue,f.severity,f.fix&&f.fix!=='none'?'Fix: '+f.fix:'No realistic fix.')));o.appendChild(c)}
-  if((r.strengths||[]).length){const c=card('Strengths');const u=el('ul','s');r.strengths.forEach(s=>u.appendChild(el('li',0,s)));c.appendChild(u);o.appendChild(c)}
-  if((r.metrics||[]).length){const c=card('Metrics');
-    r.metrics.forEach(m=>{
-      const bar=el('div','mb'),i=el('i');i.style.width='0%';bar.appendChild(i);
-      const d=item(m.name,m.status,m.note,null);
-      const v=el('div','v note','You: '+m.value+'  ·  Ideal: '+m.ideal+'  ·  '+n1(m.score)+'/10');
-      d.insertBefore(v,d.children[1]);d.insertBefore(bar,d.children[2]);c.appendChild(d);
-      requestAnimationFrame(()=>requestAnimationFrame(()=>{i.style.width=Math.max(0,Math.min(10,Number(m.score)||0))*10+'%'}));
+  if(arr(r.categories).length){const c=card('Category scores');
+    r.categories.forEach(x=>{const d=el('div','cat');d.appendChild(el('span',0,x.name));d.appendChild(bar(x.score));d.appendChild(el('b',0,n1(x.score)));c.appendChild(d)});o.appendChild(c)}
+
+  if(arr(r.flaws).length){const c=card('Flaws, ranked');
+    r.flaws.forEach(f=>{const d=item(f.issue,f.severity,f.why);d.appendChild(el('p','fix','Fix: '+(f.fix||'none realistic')));c.appendChild(d)});o.appendChild(c)}
+  if(arr(r.strengths).length){const c=card('Strengths');const u=el('ul','s');r.strengths.forEach(s=>u.appendChild(el('li',0,s)));c.appendChild(u);o.appendChild(c)}
+
+  if(arr(r.metrics).length){
+    const c=card('Full breakdown'),groups={},order=[];
+    r.metrics.forEach(m=>{const a=m.area||'Other';if(!groups[a]){groups[a]=[];order.push(a)}groups[a].push(m)});
+    order.forEach((a,idx)=>{
+      const g=groups[a],avg=g.reduce((s,m)=>s+(Number(m.score)||0),0)/g.length;
+      const dt=document.createElement('details');if(idx===0)dt.open=true;
+      dt.appendChild(el('summary',0,a+'  ·  '+n1(avg)+'/10'));
+      g.forEach(m=>{
+        const ex=document.createDocumentFragment();
+        ex.appendChild(el('div','v note','You: '+m.value+'  ·  Ideal: '+m.ideal+'  ·  '+n1(m.score)+'/10'));
+        ex.appendChild(bar(m.score));
+        dt.appendChild(item(m.name,m.status,m.note,ex));
+      });
+      c.appendChild(dt);
     });o.appendChild(c)}
-  if((r.roadmap||[]).length){const c=card('Roadmap to your potential');
-    r.roadmap.forEach(s=>c.appendChild(item(s.step,s.category,'Impact: '+s.impact+' · Effort: '+s.effort+(s.gain?' · '+s.gain:''))));o.appendChild(c)}
+
+  if(r.style){const c=card('Style that suits your face'),s=r.style;
+    [['Face shape',s.face_shape],['Haircut',s.haircut],['Facial hair',s.facial_hair],['Glasses',s.glasses],['Grooming',s.grooming]].forEach(([l,v])=>{const k=kv(l,v);if(k)c.appendChild(k)});o.appendChild(c)}
+
+  if(arr(r.roadmap).length){const c=card('Your ascension plan');
+    if(r.plan_summary)c.appendChild(el('p','note',r.plan_summary));
+    let last='';
+    r.roadmap.forEach(s=>{
+      if(s.phase&&s.phase!==last){c.appendChild(el('div','ph',s.phase));last=s.phase}
+      c.appendChild(item(s.step,s.category,(s.how?'How: '+s.how+' · ':'')+'Impact: '+s.impact+' · Effort: '+s.effort+(s.gain?' · '+s.gain:'')));
+    });o.appendChild(c)}
+
+  if(r.routine){const c=card('Your routine');
+    [list('Morning',r.routine.morning),list('Night',r.routine.night),list('Weekly',r.routine.weekly)].forEach(x=>x&&c.appendChild(x));o.appendChild(c)}
+
+  if(arr(r.products).length){const c=card('Products for you');
+    r.products.forEach(x=>{
+      const ex=document.createDocumentFragment();
+      const k1=kv('Look for',x.spec);if(k1)ex.appendChild(k1);
+      const k2=kv('Examples',x.examples);if(k2)ex.appendChild(k2);
+      const k3=kv('Rough price',x.price);if(k3)ex.appendChild(k3);
+      const d=item(x.need,x.rx?'Rx':'OTC',x.why,ex);d.classList.add('prod');
+      const q=x.examples||x.spec;
+      if(q){const a=el('a',0,'Search ↗');a.href='https://www.google.com/search?q='+encodeURIComponent(q);a.target='_blank';a.rel='noopener noreferrer';d.appendChild(a)}
+      c.appendChild(d);
+    });
+    c.appendChild(el('p','note','Examples are suggestions, not endorsements. Rx means prescription: talk to a doctor or dermatologist first. This is not medical advice.'));
+    o.appendChild(c)}
+
   if(r.limits){const c=card('Accuracy');c.appendChild(el('p','note',r.limits));o.appendChild(c)}
   o.classList.remove('hide');o.scrollIntoView({behavior:'smooth'});
 }
+$('age').onchange=()=>{$('go').disabled=!ready()};
 </script>
 </body>
 </html>
