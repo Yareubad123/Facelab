@@ -35,7 +35,7 @@ input[type=file]{display:none}
 /* setup */
 .slots{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .slot b{display:block;font-size:13px;margin-bottom:6px}
-.pv{aspect-ratio:3/4;border-radius:14px;background:var(--track);display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--muted);padding:8px;overflow:hidden}
+.pv{position:relative;aspect-ratio:3/4;border-radius:14px;background:var(--track);display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--muted);padding:8px;overflow:hidden}
 .pv img{width:100%;height:100%;object-fit:cover;border-radius:10px}
 .btns{display:flex;gap:6px;margin-top:8px}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:12px;color:var(--muted)}
@@ -121,6 +121,18 @@ ul.s li{margin:3px 0}
 .kv{font-size:13px;margin:7px 0}.kv b{color:var(--accent)}
 .prod a{color:var(--accent);font-size:12px;font-weight:600}
 .verdict{font-size:14px;margin:0 0 4px}
+.x{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:13px;cursor:pointer}
+.tdesc{font-size:13px;color:var(--muted);margin:10px 0 0}
+.it p.meta{font-size:12px;color:var(--accent);font-weight:600}
+.it p.caut{font-size:12px;color:var(--warn)}
+.tags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.tag.core,.tag.strongevidence{color:var(--good)}
+.tag.moderateevidence{color:var(--warn)}
+.tag.limitedevidence{color:var(--bad)}
+.ck{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.ck input{margin:3px 0 0;width:16px;height:16px;flex:none}
+.row2{display:flex;gap:8px;margin-bottom:12px}
+.tot{display:flex;justify-content:space-between;font-size:13px;font-weight:700;padding:10px 0 2px;border-top:1px solid var(--border);margin-top:6px}
 </style>
 </head>
 <body>
@@ -140,7 +152,7 @@ ul.s li{margin:3px 0}
   </details>
 </section>
 
-<section class="card hide" id="loading"><div class="spin"></div><p class="sub" style="text-align:center;margin:12px 0 0">Placing landmarks and analyzing… 20–40 seconds.</p></section>
+<section class="card hide" id="loading"><div class="spin"></div><p class="sub" id="ltxt" style="text-align:center;margin:12px 0 0">Analyzing…</p></section>
 
 <div id="out" class="hide"></div>
 </main>
@@ -166,6 +178,7 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const num=v=>Number(v)||0,f1=v=>num(v).toFixed(1),arr=a=>Array.isArray(a)?a:[];
 const S={sex:'male',blobs:{front:null,side:null},urls:{front:null,side:null},tok:0,det:null,face:null};
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let stream=null,facing='user',target=null,timerOn=false,counting=false;
 const err=m=>{$('err').textContent=m||'';$('err').classList.toggle('hide',!m)};
 const ready=()=>S.blobs.front&&$('age').checked;
@@ -173,8 +186,10 @@ const refresh=()=>{$('go').disabled=!ready()};
 $('age').onchange=refresh;
 
 /* ---------- setup ---------- */
-document.querySelectorAll('#sex button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('#sex button').forEach(x=>x.classList.remove('on'));b.classList.add('on');S.sex=b.dataset.v});
+S.sex=store.get('fl_sex','male')==='female'?'female':'male';
+document.querySelectorAll('#sex button').forEach(b=>{
+  b.classList.toggle('on',b.dataset.v===S.sex);
+  b.onclick=()=>{document.querySelectorAll('#sex button').forEach(x=>x.classList.remove('on'));b.classList.add('on');S.sex=b.dataset.v;store.set('fl_sex',S.sex)}});
 
 [['front','Front (required)'],['side','Side (optional)']].forEach(([k,l])=>{
   const d=el('div','slot');d.appendChild(el('b',0,l));
@@ -193,6 +208,7 @@ async function setBlob(k,blob){
   const url=await readURL(blob);
   S.blobs[k]=blob;S.urls[k]=url;
   const pv=$('pv-'+k);pv.textContent='';const im=new Image();im.src=url;pv.appendChild(im);
+  const x=el('button','x','✕');x.setAttribute('aria-label','Remove photo');x.onclick=e=>{e.preventDefault();clearSlot(k)};pv.appendChild(x);
   if(k==='front'){
     const tok=++S.tok;status('front','Checking face…');
     S.det=detect(url)
@@ -200,6 +216,11 @@ async function setBlob(k,blob){
       .catch(()=>{if(tok===S.tok)status('front','Face detection could not load, so no measurements.');return null});
   }
   refresh();err('');
+}
+function clearSlot(k){
+  S.blobs[k]=null;S.urls[k]=null;$('pv-'+k).textContent='Nothing yet';status(k,'');
+  if(k==='front'){S.tok++;S.det=null;S.face=null}
+  const f=$('f-'+k);if(f)f.value='';refresh();
 }
 async function shrinkImg(src){
   const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
@@ -251,43 +272,50 @@ $('snap').onclick=async()=>{
 };
 
 /* ---------- PSL scale ---------- */
-const TIERS=[
-  {s:'Sub-3',a:'Sub-3',full:'Sub-3',lo:0,hi:3},
-  {s:'LTN',a:'LTN',full:'Low-Tier Normie',lo:3,hi:3.6,sub:1},
-  {s:'MTN',a:'MTN',full:'Mid-Tier Normie',lo:3.6,hi:4.4,sub:1},
-  {s:'HTN',a:'HTN',full:'High-Tier Normie',lo:4.4,hi:5,sub:1},
-  {s:'Chadlite',a:'CL',full:'Chadlite',lo:5,hi:5.6,sub:1},
-  {s:'Chad',a:'C',full:'Chad',lo:5.6,hi:6.4,sub:1},
-  {s:'Gigachad',a:'GC',full:'Gigachad',lo:6.4,hi:7.2,sub:1},
-  {s:'Adam',a:'Adam',full:'Adam',lo:7.2,hi:8.01}
+const SCALE=[
+  {lo:0,hi:2,w:12,d:'The lowest band on this scale; not an assessment of health.',m:{s:'Very low',a:'VL',full:'Very low range'},f:{s:'Very low',a:'VL',full:'Very low range'}},
+  {lo:2,hi:3.5,w:15,sub:1,d:'A lower band on this scale, not a judgment of personal worth.',m:{s:'LTN',a:'LTN',full:'Low-Tier Normie'},f:{s:'LTB',a:'LTB',full:'Low-Tier Becky'}},
+  {lo:3.5,hi:5,w:17,sub:1,d:'The middle band; not a measured population average.',m:{s:'MTN',a:'MTN',full:'Mid-Tier Normie'},f:{s:'MTB',a:'MTB',full:'Mid-Tier Becky'}},
+  {lo:5,hi:6,w:15,sub:1,d:'The upper-middle band on this scale.',m:{s:'HTN',a:'HTN',full:'High-Tier Normie'},f:{s:'HTB',a:'HTB',full:'High-Tier Becky'}},
+  {lo:6,hi:6.5,w:11,sub:1,d:'A high aesthetic assessment on this scale.',m:{s:'Chadlite',a:'CL',full:'Chadlite'},f:{s:'Stacylite',a:'SL',full:'Stacylite'}},
+  {lo:6.5,hi:7.75,w:16,sub:1,d:'A very high aesthetic assessment on this scale.',m:{s:'Chad',a:'C',full:'Chad'},f:{s:'Stacy',a:'S',full:'Stacy'}},
+  {lo:7.75,hi:8.01,w:14,d:'The highest band on this scale.',m:{s:'True Adam',a:'TA',full:'True Adam'},f:{s:'True Eve',a:'TE',full:'True Eve'}}
 ];
-const COL=['#ef4444','#f97316','#eab308','#84cc16','#22c55e','#14b8a6','#3b82f6','#a855f7'];
-const LV=[];
-TIERS.forEach((T,i)=>{
-  if(!T.sub){LV.push({t:i,name:T.s,code:T.a,lo:T.lo,hi:T.hi});return}
-  const w=(T.hi-T.lo)/3;
-  ['Low','Mid','High'].forEach((p,j)=>LV.push({t:i,name:p+'-'+T.s,code:p[0]+T.a,
-    lo:j===0?T.lo:T.lo+w*j,hi:j===2?T.hi:T.lo+w*(j+1)}));
-});
+const COL=['#ef4444','#f97316','#eab308','#84cc16','#22c55e','#14b8a6','#a855f7'];
+let TIERS=[],LV=[];
+function buildScale(){
+  const k=S.sex==='female'?'f':'m';
+  TIERS=SCALE.map(T=>Object.assign({},T,T[k]));LV=[];
+  TIERS.forEach((T,i)=>{
+    if(!T.sub){LV.push({t:i,name:T.s,code:T.a,lo:T.lo,hi:T.hi});return}
+    const w=(T.hi-T.lo)/3;
+    ['Low','Mid','High'].forEach((p,j)=>LV.push({t:i,name:p+'-'+T.s,code:p[0]+T.a,
+      lo:j===0?T.lo:T.lo+w*j,hi:j===2?T.hi:T.lo+w*(j+1)}));
+  });
+}
 const levelOf=p=>{const i=LV.findIndex(l=>p>=l.lo&&p<l.hi);return i<0?0:i};
 const rng=l=>l.lo.toFixed(2)+'–'+Math.min(l.hi,8).toFixed(2);
 
 function scoreCard(r){
+  buildScale();
   const R=v=>Math.round(clamp(num(v),0,8)*10)/10;
   const psl=R(r.psl),nat=Math.max(psl,R(r.psl_natural)),mx=Math.max(nat,R(r.psl_max));
-  const i=levelOf(psl),L=LV[i],c=el('div','card');
+  const i=levelOf(psl),L=LV[i],T0=TIERS[L.t],c=el('div','card');
 
   const row=el('div','srow'),big=el('div','big',f1(psl));big.appendChild(el('small',0,' /8'));
   const t=el('div');t.appendChild(el('div','tname',L.name));t.appendChild(el('div','tcode',L.code+' · PSL '+rng(L)));
   row.append(big,t);c.appendChild(row);
+  c.appendChild(el('p','tdesc',T0.d));
 
-  const lad=el('div','lad'),bar=el('div','lbar'),lab=el('div','llab');
+  // Ladder: each tier gets a fixed share of the bar so every label stays readable; the marker moves within its tier.
+  const lad=el('div','lad'),bar=el('div','lbar'),lab=el('div','llab');let acc=0,pos=0;
   TIERS.forEach((T,k)=>{
-    const w=(Math.min(T.hi,8)-Math.max(T.lo,2))/6*100+'%';
-    const s=el('div','ts'+(k===L.t?' cur':''));s.style.width=w;s.style.background=COL[k];bar.appendChild(s);
-    const l=el('span',k===L.t?'cur':'',T.a);l.style.width=w;lab.appendChild(l);
+    const s=el('div','ts'+(k===L.t?' cur':''));s.style.width=T.w+'%';s.style.background=COL[k];bar.appendChild(s);
+    const l=el('span',k===L.t?'cur':'',T.a);l.style.width=T.w+'%';lab.appendChild(l);
+    if(k===L.t)pos=acc+clamp((psl-T.lo)/((Math.min(T.hi,8)-T.lo)||1),0,1)*T.w;
+    acc+=T.w;
   });
-  const mk=el('div','mk');mk.style.left=clamp((psl-2)/6*100,0,100)+'%';mk.appendChild(el('i',0,'You'));
+  const mk=el('div','mk');mk.style.left=pos+'%';mk.appendChild(el('i',0,'You'));
   lad.append(bar,mk);c.append(lad,lab);
 
   const nx=LV[i+1];
@@ -301,11 +329,12 @@ function scoreCard(r){
   if(pc)c.appendChild(el('p','note','Rated higher than about '+clamp(pc,1,99)+'% of '+S.sex+'s · confidence: '+(r.confidence||'?')));
 
   const dt=document.createElement('details');dt.appendChild(el('summary',0,'Full PSL scale'));
-  TIERS.forEach((T,k)=>{
-    const rw=el('div','tr'+(k===L.t?' cur':''));rw.appendChild(el('span',0,T.full+(T.sub?' ('+T.a+')':'')));
-    rw.appendChild(el('span',0,T.lo.toFixed(1)+'–'+Math.min(T.hi,8).toFixed(1)));dt.appendChild(rw);
-    if(k===L.t&&T.sub)LV.filter(l=>l.t===k).forEach(l=>{
-      const s=el('div','tr sb'+(l===L?' cur':''));s.appendChild(el('span',0,(l===L?'▸ ':'')+l.name+' ('+l.code+')'));s.appendChild(el('span',0,rng(l)));dt.appendChild(s)});
+  TIERS.slice().reverse().forEach(T=>{
+    const k=TIERS.indexOf(T),rw=el('div','tr'+(k===L.t?' cur':''));
+    rw.appendChild(el('span',0,T.full+(T.sub?' ('+T.a+')':'')));
+    rw.appendChild(el('span',0,T.lo.toFixed(2).replace(/\.?0+$/,'')+'–'+Math.min(T.hi,8).toFixed(2).replace(/\.?0+$/,'')));dt.appendChild(rw);
+    if(k===L.t&&T.sub)LV.filter(l=>l.t===k).reverse().forEach(l=>{
+      const x=el('div','tr sb'+(l===L?' cur':''));x.appendChild(el('span',0,(l===L?'▸ ':'')+l.name+' ('+l.code+')'));x.appendChild(el('span',0,rng(l)));dt.appendChild(x)});
   });
   c.appendChild(dt);return c;
 }
@@ -480,9 +509,10 @@ function photoCard(){
 
 /* ---------- result sections ---------- */
 function card(title){const c=el('div','card');if(title)c.appendChild(el('h2',0,title));return c}
+const tagEl=t=>el('span','tag '+String(t).toLowerCase().replace(/[^a-z]/g,''),t);
 function item(head,tag,body,extra){
   const d=el('div','it'),h=el('div','h');h.appendChild(el('span',0,head));
-  if(tag)h.appendChild(el('span','tag '+String(tag).toLowerCase().replace(/[^a-z]/g,''),tag));
+  if(tag)h.appendChild(tagEl(tag));
   d.appendChild(h);if(extra)d.appendChild(extra);if(body)d.appendChild(el('p',0,body));return d;
 }
 function bar(score){
@@ -495,10 +525,10 @@ function list(title,a){
   const u=el('ul','s');arr(a).forEach(s=>u.appendChild(el('li',0,s)));w.appendChild(u);return w;
 }
 function fold(title,open){const d=document.createElement('details');if(open)d.open=true;d.appendChild(el('summary',0,title));return d}
+const gain=v=>'+'+num(v).toFixed(2).replace(/0$/,'');
 
 function overview(r){
-  const w=el('div');
-  const c=card();
+  const w=el('div'),c=card();
   if(r.phenotype)c.appendChild(el('div','note','Phenotype: '+r.phenotype));
   c.appendChild(el('p','verdict',r.verdict||'')).style.marginTop='6px';
   if(r.minor_mode)c.appendChild(el('p','note','Faces keep changing through the teens and early 20s, so this is a snapshot, not a ceiling. Looks are a small part of who you are.'));
@@ -506,8 +536,14 @@ function overview(r){
   if(arr(r.categories).length){const k=card('Category scores');
     r.categories.forEach(x=>{const d=el('div','cat');d.appendChild(el('span',0,x.name));d.appendChild(bar(x.score));d.appendChild(el('b',0,f1(x.score)));k.appendChild(d)});w.appendChild(k)}
   if(arr(r.strengths).length){const k=card('Strengths');const u=el('ul','s');r.strengths.forEach(s=>u.appendChild(el('li',0,s)));k.appendChild(u);w.appendChild(k)}
-  if(arr(r.flaws).length){const k=card('Flaws, ranked');
-    r.flaws.forEach(f=>{const d=item(f.issue,f.severity,f.why);d.appendChild(el('p','fix','Fix: '+(f.fix||'none realistic')));k.appendChild(d)});w.appendChild(k)}
+  if(arr(r.flaws).length){const k=card('Flaws and how to fix them');
+    r.flaws.forEach(f=>{
+      const d=item(f.issue,f.severity,f.why);
+      d.appendChild(el('p','fix','Fix: '+(f.fix||'none realistic')));
+      const meta=[f.timeline&&'Timeline: '+f.timeline,f.gain&&'Gain: '+f.gain].filter(Boolean).join(' · ');
+      if(meta)d.appendChild(el('p','meta',meta));
+      k.appendChild(d)});
+    w.appendChild(k)}
   return w;
 }
 function metricsPanel(r){
@@ -526,39 +562,85 @@ function metricsPanel(r){
   if(r.limits){const k=card('Accuracy');k.appendChild(el('p','note',r.limits));w.appendChild(k)}
   return w;
 }
+function productItem(x){
+  const d=el('div','it prod'),h=el('div','h');h.appendChild(el('span',0,x.need));
+  const tg=el('span','tags');tg.appendChild(tagEl(x.rx?'Rx':'OTC'));
+  if(x.priority)tg.appendChild(tagEl(x.priority));
+  if(x.evidence)tg.appendChild(tagEl(x.evidence+' evidence'));
+  h.appendChild(tg);d.appendChild(h);
+  if(x.why)d.appendChild(el('p',0,x.why));
+  [['Look for',x.spec],['Examples',x.examples],['How to use',x.how],['Results in',x.timeline],['Price',x.price]].forEach(([l,v])=>{const k=kv(l,v);if(k)d.appendChild(k)});
+  if(x.cautions)d.appendChild(el('p','caut','Watch out: '+x.cautions));
+  if(x.rx)d.appendChild(el('p','caut','Prescription: get this through a dermatologist, your doctor or a licensed telehealth service.'));
+  const q=x.examples||x.spec;
+  if(q){const a=el('a',0,'Search ↗');a.href='https://www.google.com/search?q='+encodeURIComponent(q);a.target='_blank';a.rel='noopener noreferrer';d.appendChild(a)}
+  return d;
+}
 function planPanel(r){
-  const w=el('div');
-  if(arr(r.roadmap).length){const c=card('Your plan');
+  const w=el('div'),done=store.get('fl_done',{});
+
+  if(arr(r.potential).length){
+    const c=card('Where your potential comes from');
     if(r.plan_summary)c.appendChild(el('p','note',r.plan_summary));
+    r.potential.forEach(p=>{
+      const ex=el('div','v note',gain(p.gain)+' PSL');ex.style.cssText='font-weight:700;color:var(--accent)';
+      c.appendChild(item(p.factor,p.type,p.how,ex));
+    });
+    const sf=r.potential.filter(p=>p.type!=='hardmax').reduce((s,p)=>s+num(p.gain),0),hd=r.potential.filter(p=>p.type==='hardmax').reduce((s,p)=>s+num(p.gain),0);
+    const t=el('div','tot');t.appendChild(el('span',0,'Natural (softmax) '+gain(Math.min(sf,1.6))));t.appendChild(el('span',0,'+ Hardmax '+gain(Math.min(hd,1.6))));c.appendChild(t);
+    w.appendChild(c);
+  }else if(r.plan_summary){const c=card('Your plan');c.appendChild(el('p','note',r.plan_summary));w.appendChild(c)}
+
+  if(arr(r.roadmap).length){
+    const c=card('Step-by-step plan');c.appendChild(el('p','note','Tick steps off as you go. Ticks are saved on this device.'));
     let last='';
     r.roadmap.forEach(s=>{
       if(s.phase&&s.phase!==last){c.appendChild(el('div','ph',s.phase));last=s.phase}
-      c.appendChild(item(s.step,s.category,(s.how?s.how+' · ':'')+'Impact: '+s.impact+' · Effort: '+s.effort+(s.gain?' · '+s.gain:'')));
+      const d=el('div','it'),h=el('div','h'),lab=el('label','ck'),cb=document.createElement('input');
+      cb.type='checkbox';cb.checked=!!done[s.step];cb.onchange=()=>{done[s.step]=cb.checked;store.set('fl_done',done)};
+      lab.append(cb,document.createTextNode(s.step));h.appendChild(lab);if(s.category)h.appendChild(tagEl(s.category));d.appendChild(h);
+      if(s.how)d.appendChild(el('p',0,s.how));
+      if(s.why)d.appendChild(el('p',0,'Why: '+s.why));
+      d.appendChild(el('p','meta',['Impact: '+s.impact,'Effort: '+s.effort,s.cost&&'Cost: '+s.cost,s.gain].filter(Boolean).join(' · ')));
+      c.appendChild(d);
     });w.appendChild(c)}
-  const c2=card('Routine, style and products');
-  if(r.routine){const d=fold('Daily routine');
-    [list('Morning',r.routine.morning),list('Night',r.routine.night),list('Weekly',r.routine.weekly)].forEach(x=>x&&d.appendChild(x));c2.appendChild(d)}
-  if(r.style){const d=fold('Style that suits your face'),s=r.style;
-    [['Face shape',s.face_shape],['Haircut',s.haircut],['Facial hair',s.facial_hair],['Glasses',s.glasses],['Grooming',s.grooming]].forEach(([l,v])=>{const k=kv(l,v);if(k)d.appendChild(k)});c2.appendChild(d)}
-  if(arr(r.products).length){const d=fold('Products for you');
-    r.products.forEach(x=>{
-      const ex=document.createDocumentFragment();
-      [['Look for',x.spec],['Examples',x.examples],['Price',x.price]].forEach(([l,v])=>{const k=kv(l,v);if(k)ex.appendChild(k)});
-      const it=item(x.need,x.rx?'Rx':'OTC',x.why,ex);it.classList.add('prod');
-      const q=x.examples||x.spec;
-      if(q){const a=el('a',0,'Search ↗');a.href='https://www.google.com/search?q='+encodeURIComponent(q);a.target='_blank';a.rel='noopener noreferrer';it.appendChild(a)}
-      d.appendChild(it)});
-    d.appendChild(el('p','note','Examples are suggestions, not endorsements. Rx means prescription: talk to a doctor or dermatologist first. This is not medical advice.'));
-    c2.appendChild(d)}
-  w.appendChild(c2);return w;
+
+  if(r.routine){
+    const c=card('Routine');
+    [list('Morning',r.routine.morning),list('Night',r.routine.night),list('Weekly',r.routine.weekly),list('Ramp-up schedule',r.routine.ramp)].forEach(x=>x&&c.appendChild(x));
+    w.appendChild(c)}
+
+  if(arr(r.products).length){
+    const c=card('Products and treatments'),groups={},order=[];
+    r.products.slice().sort((a,b)=>(a.priority==='core'?0:1)-(b.priority==='core'?0:1)).forEach(x=>{const g=x.category||'Other';if(!groups[g]){groups[g]=[];order.push(g)}groups[g].push(x)});
+    order.forEach((g,i)=>{const d=fold(g+' ('+groups[g].length+')',i===0);groups[g].forEach(x=>d.appendChild(productItem(x)));c.appendChild(d)});
+    c.appendChild(el('p','note','Examples are suggestions, not endorsements. This is not medical advice. Check with a doctor or dermatologist first, especially if you are pregnant or breastfeeding, take medication, or have a skin condition. Introduce new actives one at a time.')).style.marginTop='10px';
+    w.appendChild(c)}
+
+  if(r.style){const c=card('Style that suits your face'),s=r.style;
+    [['Face shape',s.face_shape],['Haircut',s.haircut],['Facial hair',s.facial_hair],['Glasses',s.glasses],['Grooming',s.grooming]].forEach(([l,v])=>{const k=kv(l,v);if(k)c.appendChild(k)});w.appendChild(c)}
+  return w;
+}
+function summaryText(r){
+  const psl=Math.round(clamp(num(r.psl),0,8)*10)/10,L=LV[levelOf(psl)];
+  const lines=['FaceLab: PSL '+f1(psl)+' ('+L.name+', '+L.code+')','Natural potential '+f1(r.psl_natural)+' · Max '+f1(r.psl_max)];
+  if(arr(r.strengths).length)lines.push('','Strengths: '+r.strengths.join('; '));
+  if(arr(r.flaws).length)lines.push('','Flaws:',...r.flaws.map(f=>'- '+f.issue+' ('+f.severity+'): '+(f.fix||'')));
+  if(arr(r.roadmap).length)lines.push('','Plan:',...r.roadmap.map(s=>'- '+s.step+(s.gain?' ('+s.gain+')':'')));
+  return lines.join('\n');
 }
 
 async function render(r){
   const o=$('out');o.textContent='';
   V.img=await loadImg(S.urls.front);V.layer='thirds';
-  const back=el('button','btn alt','← New analysis');back.style.marginBottom='12px';back.style.width='100%';
+  buildScale();
+
+  const top=el('div','row2');
+  const back=el('button','btn alt','← New analysis');
   back.onclick=()=>{o.classList.add('hide');$('setup').classList.remove('hide');window.scrollTo({top:0,behavior:'smooth'})};
-  o.appendChild(back);
+  const cp=el('button','btn alt','Copy summary');
+  cp.onclick=async()=>{try{await navigator.clipboard.writeText(summaryText(r));cp.textContent='Copied ✓'}catch(e){cp.textContent='Copy failed'}setTimeout(()=>cp.textContent='Copy summary',1800)};
+  top.append(back,cp);o.appendChild(top);
   o.appendChild(photoCard());
   o.appendChild(scoreCard(r));
 
@@ -576,8 +658,11 @@ async function render(r){
 }
 
 /* ---------- analyze ---------- */
+const STAGES=['Reading your photo…','Scoring each feature…','Working out your potential…','Building your plan and product picks…','Almost done…'];
 $('go').onclick=async()=>{
   err('');$('go').disabled=true;$('loading').classList.remove('hide');
+  let si=0;$('ltxt').textContent=STAGES[0];
+  const iv=setInterval(()=>{si=Math.min(si+1,STAGES.length-1);$('ltxt').textContent=STAGES[si]},9000);
   try{
     S.face=await S.det.catch(()=>null);
     const measured=S.face?frontCalc(S.face.lm,S.face.W,S.face.H).map(m=>({n:m.n,v:m.v})):[];
@@ -588,7 +673,7 @@ $('go').onclick=async()=>{
     if(!data.face_found)throw new Error('No clear face found. Use a well-lit, front-facing photo.');
     await render(data);
   }catch(x){err(x.message||'Analysis failed. Try again with a clear, front-facing photo.')}
-  finally{$('loading').classList.add('hide');refresh()}
+  finally{clearInterval(iv);$('loading').classList.add('hide');refresh()}
 };
 </script>
 </body>
