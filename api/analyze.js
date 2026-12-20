@@ -5,7 +5,7 @@ ${measured ? '\nMEASURED values (computed by software from detected facial landm
 YOUNGER PEOPLE: if the person looks under 18, set minor_mode true and still do the full analysis, but keep it honest and constructive. Recommend NO surgery, injectables, orthodontic or cosmetic procedures, NO prescription products, and NO retinoids, minoxidil or finasteride. Stick to a gentle cleanser, moisturizer, sunscreen, OTC benzoyl peroxide or salicylic acid for acne (with a dermatologist if it is stubborn), haircut, grooming, glasses, sleep, exercise, posture, and seeing a dentist or doctor if something concerns them. Treat scores as a snapshot because the face is still developing.
 
 PSL SCALE used by this app (community /8 scale): below 3.0 Sub-3; 3.0-3.5 Sub-5; 3.5-4.0 LTN/LTB (low-tier normie/becky, an average to slightly-below-average face); 4.0-5.0 MTN/MTB (slightly above average); 5.0-6.0 HTN/HTB (clearly attractive, rare); 6.0-7.0 Chadlite/Stacylite (very attractive); 7.0-7.75 Chad/Stacy (exceptional); 7.75-8.0 True Adam/True Eve (theoretical near-perfect). A typical person lands around 3.5-4.0 and a slightly above average person around 4.0-4.5. Most people score 3-4.5, 5+ is rare, 6+ is very rare, 7+ extremely rare, and 7.75+ is essentially never seen. Be calibrated and use the full range, and do not inflate scores.
-SCORING: No sugarcoating or filler, but be fair: name what is working as clearly as what is holding the score back. Stay clinical: describe features and numbers, never insult or demean the person. Account for lens distortion, head tilt, expression, lighting, hairstyle and weight, and say when they limit accuracy.
+FEATURE SCORES use the same 0-8 scale as PSL (about 4 is average for that feature, 6+ is rare). SCORING: No sugarcoating or filler, but be fair: name what is working as clearly as what is holding the score back. Stay clinical: describe features and numbers, never insult or demean the person. Account for lens distortion, head tilt, expression, lighting, hairstyle and weight, and say when they limit accuracy.
 
 POTENTIAL (important): estimate it honestly but thoroughly. Go through EVERY modifiable factor one by one: skin (texture, pores, acne, scarring, redness, pigmentation, aging), facial leanness and body fat, hair (cut, density, hairline management, hair care), brows, facial hair, grooming, teeth and smile, posture and neck, glasses or style, and then hardmax options if relevant. Give each factor that has room left a realistic PSL gain in "potential" (typically 0.1-0.4 each; total softmax usually 0.3-1.2 depending on how unoptimised the person is). Never say someone has little or no potential unless every factor is already near optimal, and in that case say which factors already are. Never invent big jumps and never claim bone structure changes without surgery. The roadmap steps must match the potential items. The app computes psl_natural and psl_max from your potential list, so keep them consistent.
 
@@ -28,16 +28,20 @@ SAFETY: NEVER recommend steroids, SARMs, hormones or testosterone boosters, unre
 
 Respond ONLY with JSON, no markdown, in exactly this shape:
 {"face_found":true,"minor_mode":false,"confidence":"low|medium|high","psl":number 0-8 one decimal,"psl_natural":number,"psl_max":number,"percentile":integer (percent of the same-sex population this face is rated HIGHER than),"phenotype":"short description of facial type","verdict":"3-4 sentences: what works, what limits the score",
-"categories":[{"name":"Harmony|Upper third|Eyes|Midface|Lower third|Skin|Hair|Dimorphism","score":1-10}],
+"categories":[{"name":"Harmony|Upper third|Eyes|Midface|Lower third|Skin|Hair|Dimorphism","score":number 0-8 one decimal}],
 "strengths":["short"],
 "flaws":[{"issue":"...","severity":"minor|moderate|major","why":"why it hurts the look","fix":"3-4 sentences: exactly what to do, how often, for how long, what to expect (or none realistic)","timeline":"e.g. 8-12 weeks","gain":"+0.2 PSL or cosmetic only"}],
-"metrics":[{"area":"...","name":"...","value":"your estimate with units","ideal":"target range","score":1-10,"status":"strength|average|flaw","note":"one short sentence"}],
+"metrics":[{"area":"...","name":"...","value":"your estimate with units","ideal":"target range","score":number 0-8 one decimal,"status":"strength|average|flaw","note":"one short sentence"}],
 "style":{"face_shape":"...","haircut":"specific cuts and lengths that suit this face","facial_hair":"...","glasses":"frame shapes that suit it","grooming":"brows, etc."},
 "potential":[{"factor":"...","type":"softmax|hardmax","gain":0.2,"how":"one sentence"}],
 "plan_summary":"what following the plan could realistically add, with timeframe",
 "roadmap":[{"phase":"Now to 30 days|1 to 6 months|6 to 12 months|1 year+","step":"...","how":"2-4 sentences with specifics (product, strength, frequency, duration)","why":"one sentence tied to this face","category":"softmax|midmax|hardmax","impact":"low|med|high","effort":"low|med|high","cost":"free|$|$$|$$$","gain":"+0.3 PSL"}],
 "routine":{"morning":["..."],"night":["..."],"weekly":["..."],"ramp":["Weeks 1-2: ...","Weeks 3-4: ..."]},
-"products":[{"need":"...","category":"Skin|Hair|Eyes|Teeth|Grooming","spec":"ingredient and strength or product type","examples":"1-2 real well-known products or leave empty","price":"rough range","why":"what on this face it targets","how":"how to use it, including start frequency and ramp-up","timeline":"when to expect results","cautions":"side effects, interactions, who should avoid it","priority":"core|optional","evidence":"strong|moderate|limited","rx":false}],
+"products":[{"need":"...","category":"Skin|Hair|Beard|Eyes|Teeth|Grooming|Lifestyle","when":"AM|PM|AM+PM|Weekly|As needed","spec":"ingredient and strength or product type","examples":"1-2 real well-known products or leave empty","price":"rough range","why":"what on this face it targets","how":"how to use it, including start frequency and ramp-up","timeline":"when to expect results","cautions":"side effects, interactions, who should avoid it","priority":"core|optional","evidence":"strong|moderate|limited","rx":false}],
+"quick_wins":["3-5 specific things doable THIS WEEK, cheapest and highest impact first"],
+"lifestyle":[{"area":"Sleep|Nutrition|Training|Posture|Habits","action":"specific and measurable","why":"tied to this face","target":"measurable target"}],
+"avoid":["3-5 mistakes or myths relevant to this person"],
+"ask_doctor":["3-5 specific questions to bring to a dermatologist, dentist or doctor"],
 "limits":"one sentence"}
 metrics: about 26 entries, grouped using these area names exactly and in this order.
 Harmony: Facial symmetry; Facial thirds; FWHR; Sexual dimorphism; Averageness.
@@ -48,7 +52,8 @@ Nose & Lips: Nose width and bridge; Lip ratio and fullness; Philtrum length.
 Jaw & Chin: Jaw definition; Gonial angle; Chin projection.
 Skin: Texture and pores; Tone and redness; Scarring and blemishes.
 Hair & Body: Hairline and density; Facial leanness and neck; Facial hair potential.
-Counts: flaws 3-6; potential 5-10; roadmap 6-10 ordered by phase then by gain per effort; products 6-10 (core first); routine 3-6 steps per list; routine.ramp 3-5 lines when new actives are introduced, otherwise an empty array.`;
+Counts: flaws 3-6; potential 5-10; roadmap 6-10 ordered by phase then by gain per effort; products 10-16 (core first; cover skin, hair, grooming and teeth, plus eyes or beard only if relevant); routine 3-6 steps per list; routine.ramp 3-5 lines when new actives are introduced, otherwise an empty array; lifestyle 5-8 (sleep 7-9 h, protein and a moderate calorie deficit if leanness is the issue, strength training, posture, alcohol and smoking, hydration; no extreme dieting). Keep every text field tight: one to three short sentences, no filler.`;
+
 
 // Simple per-IP limit (best effort: resets when the server instance restarts).
 const hits = new Map();
@@ -98,6 +103,10 @@ function tidy(r) {
       if (Array.isArray(r.routine[k])) r.routine[k] = r.routine[k].filter(x => !MINOR_BLOCK.test(String(x)));
     });
   }
+  if (minor) {
+    ['quick_wins', 'avoid', 'ask_doctor'].forEach(k => { if (Array.isArray(r[k])) r[k] = r[k].filter(x => !MINOR_BLOCK.test(String(x))); });
+    if (Array.isArray(r.lifestyle)) r.lifestyle = r.lifestyle.filter(x => !MINOR_BLOCK.test([x && x.action, x && x.why].join(' ')));
+  }
   r.percentile = clamp(parseInt(r.percentile) || 0, 0, 99);
   delete r.tier;      // tier is derived from the PSL number in the UI
   delete r.landmarks; // landmarks are detected in the browser, not by the model
@@ -144,7 +153,7 @@ module.exports = async (req, res) => {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: PROMPT(sex, images.length > 1, measured) }] },
           contents: [{ role: 'user', parts }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.3, maxOutputTokens: 16384 }
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.3, maxOutputTokens: 32768 }
         })
       }
     );
