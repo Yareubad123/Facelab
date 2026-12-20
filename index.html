@@ -273,7 +273,7 @@ $('snap').onclick=async()=>{
 
 /* ---------- PSL scale ---------- */
 const SCALE=[
-  {lo:0,hi:3,w:12,l:'Sub-3',d:'Well below average. Major issues, or several features far from the ideal.',m:{s:'Sub-3',a:'Sub-3',full:'Sub-3'},f:{s:'Sub-3',a:'Sub-3',full:'Sub-3'}},
+  {lo:0,dlo:2,hi:3,w:12,sub:1,l:'Sub-3',d:'Well below average. Major issues, or several features far from the ideal.',m:{s:'Sub-3',a:'S3',full:'Sub-3'},f:{s:'Sub-3',a:'S3',full:'Sub-3'}},
   {lo:3,hi:3.5,w:11,sub:1,l:'Sub-5',d:'Below average. Generally seen as unattractive, though many single features can still be good.',m:{s:'Sub-5',a:'S5',full:'Sub-5'},f:{s:'Sub-5',a:'S5',full:'Sub-5'}},
   {lo:3.5,hi:4,w:12,sub:1,l:'LTN',d:'Low-tier normie. A plain, roughly average-to-slightly-below face: nothing wrong, nothing standing out.',m:{s:'LTN',a:'LTN',full:'Low-Tier Normie'},f:{s:'LTB',a:'LTB',full:'Low-Tier Becky'}},
   {lo:4,hi:5,w:15,sub:1,l:'MTN',d:'Mid-tier normie. Slightly above average: looks good in a normal setting, with a few standout features.',m:{s:'MTN',a:'MTN',full:'Mid-Tier Normie'},f:{s:'MTB',a:'MTB',full:'Mid-Tier Becky'}},
@@ -284,18 +284,20 @@ const SCALE=[
 ];
 const COL=['#ef4444','#f97316','#eab308','#a3e635','#84cc16','#22c55e','#14b8a6','#a855f7'];
 let TIERS=[],LV=[];
+// Each tier splits into Low / (plain tier name = the middle) / High, e.g. LMTN, MTN, HMTN.
 function buildScale(){
   const k=S.sex==='female'?'f':'m';
   TIERS=SCALE.map(T=>Object.assign({},T,T[k]));LV=[];
   TIERS.forEach((T,i)=>{
     if(!T.sub){LV.push({t:i,name:T.s,code:T.a,lo:T.lo,hi:T.hi});return}
-    const w=(T.hi-T.lo)/3;
-    ['Low','Mid','High'].forEach((p,j)=>LV.push({t:i,name:p+'-'+T.s,code:p[0]+T.a,
-      lo:j===0?T.lo:T.lo+w*j,hi:j===2?T.hi:T.lo+w*(j+1)}));
+    const base=T.dlo!=null?T.dlo:T.lo,w=(T.hi-base)/3;
+    [['Low','L'],['Mid',''],['High','H']].forEach(([p,c],j)=>LV.push({t:i,name:j===1?T.s:p+'-'+T.s,code:c+T.a,
+      lo:j===0?T.lo:base+w*j,hi:j===2?T.hi:base+w*(j+1)}));
   });
 }
 const levelOf=p=>{const i=LV.findIndex(l=>p>=l.lo&&p<l.hi);return i<0?0:i};
-const rng=l=>l.lo.toFixed(2)+'–'+Math.min(l.hi,8).toFixed(2);
+const n2=v=>v.toFixed(2).replace(/\.?0+$/,'');
+const rng=l=>l.lo<=0?'below '+n2(l.hi):n2(l.lo)+'–'+n2(Math.min(l.hi,8));
 
 function scoreCard(r){
   buildScale();
@@ -304,7 +306,7 @@ function scoreCard(r){
   const i=levelOf(psl),L=LV[i],T0=TIERS[L.t],c=el('div','card');
 
   const row=el('div','srow'),big=el('div','big',f1(psl));big.appendChild(el('small',0,' /8'));
-  const t=el('div');t.appendChild(el('div','tname',L.name));t.appendChild(el('div','tcode',L.code+' · PSL '+rng(L)));
+  const t=el('div');t.appendChild(el('div','tname',L.name));t.appendChild(el('div','tcode',[L.code,T0.full!==L.name?T0.full:null,'PSL '+rng(L)].filter(Boolean).join(' · ')));
   row.append(big,t);c.appendChild(row);
   c.appendChild(el('p','tdesc',T0.d));
 
@@ -313,7 +315,7 @@ function scoreCard(r){
   TIERS.forEach((T,k)=>{
     const s=el('div','ts'+(k===L.t?' cur':''));s.style.width=T.w+'%';s.style.background=COL[k];bar.appendChild(s);
     const l=el('span',k===L.t?'cur':'',S.sex==='female'?T.l.replace('LTN','LTB').replace('MTN','MTB').replace('HTN','HTB').replace('CL','SL').replace('Chad','Stacy').replace('TA','TE'):T.l);l.style.width=T.w+'%';lab.appendChild(l);
-    if(k===L.t)pos=acc+clamp((psl-T.lo)/((Math.min(T.hi,8)-T.lo)||1),0,1)*T.w;
+    if(k===L.t){const b=T.dlo!=null?T.dlo:T.lo;pos=acc+clamp((psl-b)/((Math.min(T.hi,8)-b)||1),0,1)*T.w}
     acc+=T.w;
   });
   const mk=el('div','mk');mk.style.left=pos+'%';mk.appendChild(el('i',0,'You'));
@@ -333,9 +335,9 @@ function scoreCard(r){
   TIERS.slice().reverse().forEach(T=>{
     const k=TIERS.indexOf(T),rw=el('div','tr'+(k===L.t?' cur':''));
     rw.appendChild(el('span',0,T.full+(T.sub?' ('+T.a+')':'')));
-    rw.appendChild(el('span',0,T.lo.toFixed(2).replace(/\.?0+$/,'')+'–'+Math.min(T.hi,8).toFixed(2).replace(/\.?0+$/,'')));dt.appendChild(rw);
+    rw.appendChild(el('span',0,rng(T)));dt.appendChild(rw);
     if(k===L.t&&T.sub)LV.filter(l=>l.t===k).reverse().forEach(l=>{
-      const x=el('div','tr sb'+(l===L?' cur':''));x.appendChild(el('span',0,(l===L?'▸ ':'')+l.name+' ('+l.code+')'));x.appendChild(el('span',0,rng(l)));dt.appendChild(x)});
+      const x=el('div','tr sb'+(l===L?' cur':''));x.appendChild(el('span',0,(l===L?'▸ ':'')+l.name+(l.code!==l.name?' ('+l.code+')':'')));x.appendChild(el('span',0,rng(l)));dt.appendChild(x)});
   });
   c.appendChild(dt);return c;
 }
@@ -518,7 +520,7 @@ function item(head,tag,body,extra){
 }
 function bar(score){
   const b=el('div','mb'),i=el('i');i.style.width='0%';b.appendChild(i);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{i.style.width=clamp(num(score),0,10)*10+'%'}));return b;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{i.style.width=clamp(num(score),0,8)/8*100+'%'}));return b;
 }
 const kv=(l,v)=>{if(!v)return null;const d=el('div','kv');d.appendChild(el('b',0,l+': '));d.appendChild(document.createTextNode(v));return d};
 function list(title,a){
@@ -534,7 +536,8 @@ function overview(r){
   c.appendChild(el('p','verdict',r.verdict||'')).style.marginTop='6px';
   if(r.minor_mode)c.appendChild(el('p','note','Faces keep changing through the teens and early 20s, so this is a snapshot, not a ceiling. Looks are a small part of who you are.'));
   w.appendChild(c);
-  if(arr(r.categories).length){const k=card('Category scores');
+  w.appendChild(historyCard());
+  if(arr(r.categories).length){const k=card('Category scores (out of 8)');
     r.categories.forEach(x=>{const d=el('div','cat');d.appendChild(el('span',0,x.name));d.appendChild(bar(x.score));d.appendChild(el('b',0,f1(x.score)));k.appendChild(d)});w.appendChild(k)}
   if(arr(r.strengths).length){const k=card('Strengths');const u=el('ul','s');r.strengths.forEach(s=>u.appendChild(el('li',0,s)));k.appendChild(u);w.appendChild(k)}
   if(arr(r.flaws).length){const k=card('Flaws and how to fix them');
@@ -548,13 +551,13 @@ function overview(r){
   return w;
 }
 function metricsPanel(r){
-  const w=el('div'),c=card('Full breakdown'),groups={},order=[];
+  const w=el('div'),c=card('Full breakdown (each feature scored out of 8, like PSL)'),groups={},order=[];
   arr(r.metrics).forEach(m=>{const a=m.area||'Other';if(!groups[a]){groups[a]=[];order.push(a)}groups[a].push(m)});
   order.forEach((a,i)=>{
-    const g=groups[a],avg=g.reduce((s,m)=>s+num(m.score),0)/g.length,dt=fold(a+'  ·  '+f1(avg)+'/10',i===0);
+    const g=groups[a],avg=g.reduce((s,m)=>s+num(m.score),0)/g.length,dt=fold(a+'  ·  '+f1(avg)+'/8',i===0);
     g.forEach(m=>{
       const ex=document.createDocumentFragment();
-      ex.appendChild(el('div','v note','You: '+m.value+'  ·  Ideal: '+m.ideal+'  ·  '+f1(m.score)+'/10'));ex.appendChild(bar(m.score));
+      ex.appendChild(el('div','v note','You: '+m.value+'  ·  Ideal: '+m.ideal+'  ·  '+f1(m.score)+'/8'));ex.appendChild(bar(m.score));
       dt.appendChild(item(m.name,m.status,m.note,ex));
     });c.appendChild(dt);
   });
@@ -563,9 +566,16 @@ function metricsPanel(r){
   if(r.limits){const k=card('Accuracy');k.appendChild(el('p','note',r.limits));w.appendChild(k)}
   return w;
 }
-function productItem(x){
-  const d=el('div','it prod'),h=el('div','h');h.appendChild(el('span',0,x.need));
+const dayKey=()=>new Date().toLocaleDateString('en-CA');
+const weekKey=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/604800000);
+const num0=n=>Math.max(0,n|0);
+
+function productItem(x,own,key){
+  const d=el('div','it prod'),h=el('div','h'),lab=el('label','ck'),cb=document.createElement('input');
+  cb.type='checkbox';cb.checked=!!own[key];cb.onchange=()=>{own[key]=cb.checked;store.set('fl_own',own)};
+  lab.append(cb,document.createTextNode(x.need));h.appendChild(lab);
   const tg=el('span','tags');tg.appendChild(tagEl(x.rx?'Rx':'OTC'));
+  if(x.when)tg.appendChild(tagEl(x.when));
   if(x.priority)tg.appendChild(tagEl(x.priority));
   if(x.evidence)tg.appendChild(tagEl(x.evidence+' evidence'));
   h.appendChild(tg);d.appendChild(h);
@@ -574,11 +584,82 @@ function productItem(x){
   if(x.cautions)d.appendChild(el('p','caut','Watch out: '+x.cautions));
   if(x.rx)d.appendChild(el('p','caut','Prescription: get this through a dermatologist, your doctor or a licensed telehealth service.'));
   const q=x.examples||x.spec;
-  if(q){const a=el('a',0,'Search ↗');a.href='https://www.google.com/search?q='+encodeURIComponent(q);a.target='_blank';a.rel='noopener noreferrer';d.appendChild(a)}
+  if(q){
+    const a=el('a',0,'Search ↗');a.href='https://www.google.com/search?q='+encodeURIComponent(q);a.target='_blank';a.rel='noopener noreferrer';
+    const b=el('a',0,'Shop ↗');b.href='https://www.google.com/search?tbm=shop&q='+encodeURIComponent(q);b.target='_blank';b.rel='noopener noreferrer';b.style.marginLeft='14px';
+    d.append(a,b);
+  }
   return d;
+}
+function productsCard(r){
+  const c=card('Products and treatments'),all=arr(r.products),own=store.get('fl_own',{});
+  const key=x=>(x.need||'')+'|'+(x.spec||''),catOf=x=>x.category||'Other';
+  const cats=[];all.forEach(x=>{if(!cats.includes(catOf(x)))cats.push(catOf(x))});
+  let cat='All',core=false;
+  const chips=el('div','chips'),listEl=el('div');
+  const draw=()=>{
+    listEl.textContent='';let n=0;
+    cats.filter(g=>cat==='All'||cat===g).forEach(g=>{
+      const items=all.filter(x=>catOf(x)===g&&(!core||x.priority==='core')).sort((a,b)=>(a.priority==='core'?0:1)-(b.priority==='core'?0:1));
+      if(!items.length)return;
+      if(cat==='All')listEl.appendChild(el('div','ph',g));
+      items.forEach(x=>{listEl.appendChild(productItem(x,own,key(x)));n++});
+    });
+    if(!n)listEl.appendChild(el('p','note','Nothing matches this filter.'));
+  };
+  const mkChip=(label,on,fn)=>{const b=el('button','chip'+(on?' on':''),label);b.onclick=()=>fn(b);chips.appendChild(b);return b};
+  const catChips=[];
+  ['All'].concat(cats).forEach(g=>catChips.push(mkChip(g,g==='All',b=>{cat=g;catChips.forEach(x=>x.classList.remove('on'));b.classList.add('on');draw()})));
+  mkChip('Core only',false,b=>{core=!core;b.classList.toggle('on',core);draw()});
+  c.appendChild(chips);
+  c.appendChild(el('p','note','Tick “got it” as you buy things. Ticks are saved on this device.')).style.margin='10px 0 0';
+  c.appendChild(listEl);draw();
+  const cp=el('button','btn alt','Copy shopping list');cp.style.cssText='width:100%;margin-top:12px';
+  cp.onclick=async()=>{
+    const t=all.filter(x=>!own[key(x)]&&x.priority==='core').map(x=>'- '+x.need+': '+(x.spec||'')+(x.examples?' ('+x.examples+')':'')+(x.rx?' [Rx]':'')).join('\n')||'Nothing left on the core list.';
+    try{await navigator.clipboard.writeText(t);cp.textContent='Copied ✓'}catch(e){cp.textContent='Copy failed'}setTimeout(()=>cp.textContent='Copy shopping list',1800)};
+  c.appendChild(cp);
+  c.appendChild(el('p','note','Examples are suggestions, not endorsements. This is not medical advice. Check with a doctor or dermatologist first, especially if you are pregnant or breastfeeding, take medication, or have a skin condition. Introduce new actives one at a time.')).style.marginTop='10px';
+  return c;
+}
+function checklist(title,items,kind,st,prog){
+  if(!arr(items).length)return null;
+  const w=el('div');w.appendChild(el('div','ph',title));
+  const bucket=kind==='w'?st.w:st.d;
+  items.forEach((t,i)=>{
+    const k=kind+i+':'+String(t).slice(0,24),row=el('label','ck'),cb=document.createElement('input');
+    cb.type='checkbox';cb.checked=!!bucket[k];row.style.margin='6px 0';row.style.fontSize='14px';
+    cb.onchange=()=>{bucket[k]=cb.checked;store.set('fl_routine',st);prog()};
+    row.append(cb,document.createTextNode(t));w.appendChild(row);
+  });
+  return w;
+}
+function routineCard(r){
+  const c=card('Routine'),st=store.get('fl_routine',{}),day=dayKey(),wk=weekKey();
+  if(st.day!==day){st.day=day;st.d={}}if(st.wk!==wk){st.wk=wk;st.w={}}
+  st.d=st.d||{};st.w=st.w||{};
+  const total=arr(r.routine.morning).length+arr(r.routine.night).length;
+  const pg=el('p','note');
+  const prog=()=>{const n=Object.keys(st.d).filter(k=>st.d[k]).length;pg.textContent='Today: '+Math.min(n,total)+' of '+total+' done. Daily ticks reset every morning, weekly ones every week.'};
+  c.appendChild(pg);
+  [checklist('Morning',r.routine.morning,'m',st,prog),checklist('Night',r.routine.night,'n',st,prog),checklist('Weekly',r.routine.weekly,'w',st,prog),list('Ramp-up schedule',r.routine.ramp)].forEach(x=>x&&c.appendChild(x));
+  prog();return c;
+}
+function historyCard(){
+  const h=store.get('fl_hist',[]);if(h.length<2)return el('div');
+  const c=card('Your history'),last=h[h.length-1],prev=h[h.length-2],d=last.psl-prev.psl;
+  c.appendChild(el('p','verdict',(d>0?'▲ +':d<0?'▼ ':'● ')+(d?d.toFixed(1):'No change')+' PSL since your last analysis.'));
+  h.slice(-6).reverse().forEach(e=>{
+    const r=el('div','tr');r.appendChild(el('span',0,new Date(e.t).toLocaleDateString()));r.appendChild(el('span',0,f1(e.psl)+'  ·  '+e.code));c.appendChild(r)});
+  const b=el('button','btn alt','Clear history');b.style.cssText='width:100%;margin-top:10px';b.onclick=()=>{store.set('fl_hist',[]);c.remove()};c.appendChild(b);
+  c.appendChild(el('p','note','Only scores are saved, on this device. Photos are never stored.')).style.marginTop='8px';
+  return c;
 }
 function planPanel(r){
   const w=el('div'),done=store.get('fl_done',{});
+
+  if(arr(r.quick_wins).length){
+    const c=card('Start here (this week)');const u=el('ul','s');r.quick_wins.forEach(t=>u.appendChild(el('li',0,t)));c.appendChild(u);w.appendChild(c)}
 
   if(arr(r.potential).length){
     const c=card('Where your potential comes from');
@@ -593,12 +674,13 @@ function planPanel(r){
   }else if(r.plan_summary){const c=card('Your plan');c.appendChild(el('p','note',r.plan_summary));w.appendChild(c)}
 
   if(arr(r.roadmap).length){
-    const c=card('Step-by-step plan');c.appendChild(el('p','note','Tick steps off as you go. Ticks are saved on this device.'));
-    let last='';
-    r.roadmap.forEach(s=>{
+    const c=card('Step-by-step plan'),pg=el('p','note'),steps=r.roadmap;
+    const prog=()=>{pg.textContent=steps.filter(s=>done[s.step]).length+' of '+steps.length+' steps done. Ticks are saved on this device.'};
+    c.appendChild(pg);prog();let last='';
+    steps.forEach(s=>{
       if(s.phase&&s.phase!==last){c.appendChild(el('div','ph',s.phase));last=s.phase}
       const d=el('div','it'),h=el('div','h'),lab=el('label','ck'),cb=document.createElement('input');
-      cb.type='checkbox';cb.checked=!!done[s.step];cb.onchange=()=>{done[s.step]=cb.checked;store.set('fl_done',done)};
+      cb.type='checkbox';cb.checked=!!done[s.step];cb.onchange=()=>{done[s.step]=cb.checked;store.set('fl_done',done);prog()};
       lab.append(cb,document.createTextNode(s.step));h.appendChild(lab);if(s.category)h.appendChild(tagEl(s.category));d.appendChild(h);
       if(s.how)d.appendChild(el('p',0,s.how));
       if(s.why)d.appendChild(el('p',0,'Why: '+s.why));
@@ -606,20 +688,24 @@ function planPanel(r){
       c.appendChild(d);
     });w.appendChild(c)}
 
-  if(r.routine){
-    const c=card('Routine');
-    [list('Morning',r.routine.morning),list('Night',r.routine.night),list('Weekly',r.routine.weekly),list('Ramp-up schedule',r.routine.ramp)].forEach(x=>x&&c.appendChild(x));
+  if(r.routine)w.appendChild(routineCard(r));
+  if(arr(r.products).length)w.appendChild(productsCard(r));
+
+  if(arr(r.lifestyle).length){
+    const c=card('Lifestyle (the free stuff that moves the needle)');
+    r.lifestyle.forEach(x=>{
+      const d=item(x.area,null,x.action);
+      if(x.why)d.appendChild(el('p',0,'Why: '+x.why));
+      if(x.target)d.appendChild(el('p','meta','Target: '+x.target));
+      c.appendChild(d)});
     w.appendChild(c)}
 
-  if(arr(r.products).length){
-    const c=card('Products and treatments'),groups={},order=[];
-    r.products.slice().sort((a,b)=>(a.priority==='core'?0:1)-(b.priority==='core'?0:1)).forEach(x=>{const g=x.category||'Other';if(!groups[g]){groups[g]=[];order.push(g)}groups[g].push(x)});
-    order.forEach((g,i)=>{const d=fold(g+' ('+groups[g].length+')',i===0);groups[g].forEach(x=>d.appendChild(productItem(x)));c.appendChild(d)});
-    c.appendChild(el('p','note','Examples are suggestions, not endorsements. This is not medical advice. Check with a doctor or dermatologist first, especially if you are pregnant or breastfeeding, take medication, or have a skin condition. Introduce new actives one at a time.')).style.marginTop='10px';
-    w.appendChild(c)}
-
-  if(r.style){const c=card('Style that suits your face'),s=r.style;
-    [['Face shape',s.face_shape],['Haircut',s.haircut],['Facial hair',s.facial_hair],['Glasses',s.glasses],['Grooming',s.grooming]].forEach(([l,v])=>{const k=kv(l,v);if(k)c.appendChild(k)});w.appendChild(c)}
+  const more=card('More'),s0=r.style;let any=false;
+  if(s0){const d=fold('Style that suits your face');
+    [['Face shape',s0.face_shape],['Haircut',s0.haircut],['Facial hair',s0.facial_hair],['Glasses',s0.glasses],['Grooming',s0.grooming]].forEach(([l,v])=>{const k=kv(l,v);if(k)d.appendChild(k)});more.appendChild(d);any=true}
+  [['Mistakes and myths to avoid',r.avoid],['Questions to ask a professional',r.ask_doctor]].forEach(([t,a])=>{
+    if(!arr(a).length)return;const d=fold(t),u=el('ul','s');a.forEach(x=>u.appendChild(el('li',0,x)));d.appendChild(u);more.appendChild(d);any=true});
+  if(any)w.appendChild(more);
   return w;
 }
 function summaryText(r){
@@ -628,6 +714,7 @@ function summaryText(r){
   if(arr(r.strengths).length)lines.push('','Strengths: '+r.strengths.join('; '));
   if(arr(r.flaws).length)lines.push('','Flaws:',...r.flaws.map(f=>'- '+f.issue+' ('+f.severity+'): '+(f.fix||'')));
   if(arr(r.roadmap).length)lines.push('','Plan:',...r.roadmap.map(s=>'- '+s.step+(s.gain?' ('+s.gain+')':'')));
+  if(arr(r.products).length)lines.push('','Products:',...r.products.filter(p=>p.priority==='core').map(p=>'- '+p.need+': '+(p.spec||'')+(p.rx?' [Rx]':'')));
   return lines.join('\n');
 }
 
@@ -635,6 +722,7 @@ async function render(r){
   const o=$('out');o.textContent='';
   V.img=await loadImg(S.urls.front);V.layer='thirds';
   buildScale();
+  {const p=Math.round(clamp(num(r.psl),0,8)*10)/10,h=store.get('fl_hist',[]);h.push({t:Date.now(),psl:p,code:LV[levelOf(p)].code});store.set('fl_hist',h.slice(-30))}
 
   const top=el('div','row2');
   const back=el('button','btn alt','← New analysis');
