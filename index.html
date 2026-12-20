@@ -273,15 +273,16 @@ $('snap').onclick=async()=>{
 
 /* ---------- PSL scale ---------- */
 const SCALE=[
-  {lo:0,hi:2,w:12,d:'The lowest band on this scale; not an assessment of health.',m:{s:'Very low',a:'VL',full:'Very low range'},f:{s:'Very low',a:'VL',full:'Very low range'}},
-  {lo:2,hi:3.5,w:15,sub:1,d:'A lower band on this scale, not a judgment of personal worth.',m:{s:'LTN',a:'LTN',full:'Low-Tier Normie'},f:{s:'LTB',a:'LTB',full:'Low-Tier Becky'}},
-  {lo:3.5,hi:5,w:17,sub:1,d:'The middle band; not a measured population average.',m:{s:'MTN',a:'MTN',full:'Mid-Tier Normie'},f:{s:'MTB',a:'MTB',full:'Mid-Tier Becky'}},
-  {lo:5,hi:6,w:15,sub:1,d:'The upper-middle band on this scale.',m:{s:'HTN',a:'HTN',full:'High-Tier Normie'},f:{s:'HTB',a:'HTB',full:'High-Tier Becky'}},
-  {lo:6,hi:6.5,w:11,sub:1,d:'A high aesthetic assessment on this scale.',m:{s:'Chadlite',a:'CL',full:'Chadlite'},f:{s:'Stacylite',a:'SL',full:'Stacylite'}},
-  {lo:6.5,hi:7.75,w:16,sub:1,d:'A very high aesthetic assessment on this scale.',m:{s:'Chad',a:'C',full:'Chad'},f:{s:'Stacy',a:'S',full:'Stacy'}},
-  {lo:7.75,hi:8.01,w:14,d:'The highest band on this scale.',m:{s:'True Adam',a:'TA',full:'True Adam'},f:{s:'True Eve',a:'TE',full:'True Eve'}}
+  {lo:0,hi:3,w:12,l:'Sub-3',d:'Well below average. Major issues, or several features far from the ideal.',m:{s:'Sub-3',a:'Sub-3',full:'Sub-3'},f:{s:'Sub-3',a:'Sub-3',full:'Sub-3'}},
+  {lo:3,hi:3.5,w:11,sub:1,l:'Sub-5',d:'Below average. Generally seen as unattractive, though many single features can still be good.',m:{s:'Sub-5',a:'S5',full:'Sub-5'},f:{s:'Sub-5',a:'S5',full:'Sub-5'}},
+  {lo:3.5,hi:4,w:12,sub:1,l:'LTN',d:'Low-tier normie. A plain, roughly average-to-slightly-below face: nothing wrong, nothing standing out.',m:{s:'LTN',a:'LTN',full:'Low-Tier Normie'},f:{s:'LTB',a:'LTB',full:'Low-Tier Becky'}},
+  {lo:4,hi:5,w:15,sub:1,l:'MTN',d:'Mid-tier normie. Slightly above average: looks good in a normal setting, with a few standout features.',m:{s:'MTN',a:'MTN',full:'Mid-Tier Normie'},f:{s:'MTB',a:'MTB',full:'Mid-Tier Becky'}},
+  {lo:5,hi:6,w:15,sub:1,l:'HTN',d:'High-tier normie. Clearly attractive and rare. Most features are above average, and strangers notice.',m:{s:'HTN',a:'HTN',full:'High-Tier Normie'},f:{s:'HTB',a:'HTB',full:'High-Tier Becky'}},
+  {lo:6,hi:7,w:13,sub:1,l:'CL',d:'Very attractive. Strong harmony and standout features. Stands out in almost any room.',m:{s:'Chadlite',a:'CL',full:'Chadlite'},f:{s:'Stacylite',a:'SL',full:'Stacylite'}},
+  {lo:7,hi:7.75,w:12,sub:1,l:'Chad',d:'Exceptionally attractive. Elite in most categories, model-level in many.',m:{s:'Chad',a:'C',full:'Chad'},f:{s:'Stacy',a:'S',full:'Stacy'}},
+  {lo:7.75,hi:8.01,w:10,l:'TA',d:'The theoretical near-perfect face. Essentially never seen in real life.',m:{s:'True Adam',a:'TA',full:'True Adam'},f:{s:'True Eve',a:'TE',full:'True Eve'}}
 ];
-const COL=['#ef4444','#f97316','#eab308','#84cc16','#22c55e','#14b8a6','#a855f7'];
+const COL=['#ef4444','#f97316','#eab308','#a3e635','#84cc16','#22c55e','#14b8a6','#a855f7'];
 let TIERS=[],LV=[];
 function buildScale(){
   const k=S.sex==='female'?'f':'m';
@@ -311,7 +312,7 @@ function scoreCard(r){
   const lad=el('div','lad'),bar=el('div','lbar'),lab=el('div','llab');let acc=0,pos=0;
   TIERS.forEach((T,k)=>{
     const s=el('div','ts'+(k===L.t?' cur':''));s.style.width=T.w+'%';s.style.background=COL[k];bar.appendChild(s);
-    const l=el('span',k===L.t?'cur':'',T.a);l.style.width=T.w+'%';lab.appendChild(l);
+    const l=el('span',k===L.t?'cur':'',S.sex==='female'?T.l.replace('LTN','LTB').replace('MTN','MTB').replace('HTN','HTB').replace('CL','SL').replace('Chad','Stacy').replace('TA','TE'):T.l);l.style.width=T.w+'%';lab.appendChild(l);
     if(k===L.t)pos=acc+clamp((psl-T.lo)/((Math.min(T.hi,8)-T.lo)||1),0,1)*T.w;
     acc+=T.w;
   });
@@ -366,7 +367,7 @@ function namedLM(pts){
   let pupil_l,pupil_r;
   if(pts.length>=478)[pupil_l,pupil_r]=byX(g(468),g(473));
   else{pupil_l={x:(inner_l.x+outer_l.x)/2,y:(inner_l.y+outer_l.y)/2};pupil_r={x:(inner_r.x+outer_r.x)/2,y:(inner_r.y+outer_r.y)/2}}
-  return {hairline:g(10),brow:g(9),nose_base:g(2),nose_tip:g(1),upper_lip:g(0),chin:g(152),lip_in_u:g(13),lip_in_l:g(14),
+  return {hairline:g(10),brow:g(8),nose_base:g(2),nose_tip:g(1),upper_lip:g(0),chin:g(152),lip_in_u:g(13),lip_in_l:g(14),
     pupil_l,pupil_r,inner_l,inner_r,outer_l,outer_r,lid_l,lid_r,cheek_l,cheek_r,jaw_l,jaw_r,mouth_l,mouth_r,nose_l,nose_r};
 }
 async function detect(url){
@@ -393,30 +394,30 @@ function quality(lm,W,H){
   const {p,q,roll}=frame(lm,W,H),w=[];
   const yaw=(q.nose_tip.x-q.cheek_l.x)/((q.cheek_r.x-q.nose_tip.x)||1);
   if(yaw<.8||yaw>1.25)w.push('Head looks turned. Face the lens straight on for accurate numbers.');
-  if(D(p.lip_in_u,p.lip_in_l)/(D(p.hairline,p.chin)||1)>.035)w.push('Mouth looks open, which makes the lower third read too long.');
+  if(D(p.lip_in_u,p.lip_in_l)/(D(p.brow,p.chin)||1)>.05)w.push('Mouth looks open, which makes the lower third read too long.');
   if(Math.abs(roll)*57.3>12)w.push('Head is tilted. It is corrected for, but a level photo is better.');
   return w;
 }
 function frontCalc(lm,W,H){
   const {q}=frame(lm,W,H);
-  const u=Math.abs(q.brow.y-q.hairline.y),m=Math.abs(q.nose_base.y-q.brow.y),l=Math.abs(q.chin.y-q.nose_base.y),tot=(u+m+l)||1;
-  const th=[u,m,l].map(x=>x/tot*100),ml=m/(l||1);
+  const m=Math.abs(q.nose_base.y-q.brow.y),l=Math.abs(q.chin.y-q.nose_base.y),tot=(m+l)||1;
+  const th=[m,l].map(x=>x/tot*100),ml=m/(l||1);
   const ew=(D(q.inner_l,q.outer_l)+D(q.inner_r,q.outer_r))/2||1,icd=D(q.inner_l,q.inner_r);
   const tls=[tilt(q.inner_l,q.outer_l),tilt(q.inner_r,q.outer_r)],tl=(tls[0]+tls[1])/2;
   const cw=D(q.cheek_l,q.cheek_r)||1,lidY=(q.lid_l.y+q.lid_r.y)/2,fw=cw/(Math.abs(q.upper_lip.y-lidY)||1);
   const ipd=D(q.pupil_l,q.pupil_r)||1,mid=Math.abs(q.upper_lip.y-(q.pupil_l.y+q.pupil_r.y)/2)/ipd;
-  const jc=D(q.jaw_l,q.jaw_r)/cw,len=Math.abs(q.chin.y-q.hairline.y)/cw;
-  const mx=(q.hairline.x+q.chin.x)/2;let a1=0,a2=0;const pr=['pupil','inner','outer','cheek','jaw','mouth','nose'];
+  const jc=D(q.jaw_l,q.jaw_r)/cw,mn=D(q.mouth_l,q.mouth_r)/(D(q.nose_l,q.nose_r)||1);
+  const mx=(q.brow.x+q.nose_base.x+q.chin.x)/3;let a1=0,a2=0;const pr=['pupil','inner','outer','cheek','jaw','mouth','nose'];
   pr.forEach(n=>{const a=q[n+'_l'],b=q[n+'_r'],dl=Math.abs(a.x-mx),dr=Math.abs(b.x-mx);a1+=Math.abs(dl-dr)/((dl+dr)||1);a2+=Math.abs(a.y-b.y)/cw});
   const sym=clamp(100-100*(a1/pr.length*1.2+a2/pr.length*2),0,100),male=S.sex==='male';
   const res=[
-    {n:'Facial thirds',d:'Upper / middle / lower. Middle vs lower is the reliable part; the top depends on where your hair starts',v:th.map(x=>Math.round(x)).join(' / ')+'%',i:'33 / 33 / 33',s:rate(ml,.9,1.1,.12)},
+    {n:'Mid / lower thirds',d:'Brows → nose base vs nose base → chin. The top third is not measured, because hair usually covers the hairline',v:Math.round(th[0])+' / '+Math.round(th[1])+'%',i:'50 / 50',s:rate(ml,.9,1.1,.12)},
     {n:'FWHR',d:'Cheekbone width ÷ eyelid-to-lip height',v:fw.toFixed(2),i:male?'1.85–2.2':'1.75–2.1',s:male?rate(fw,1.85,2.2,.2):rate(fw,1.75,2.1,.2)},
     {n:'Canthal tilt',d:'Angle of the eye line. + means the outer corner is higher',v:sg(tl)+'°',i:'+3° to +8°',s:rate(tl,3,8,3)},
     {n:'Eye spacing',d:'Gap between the eyes ÷ width of one eye',v:(icd/ew).toFixed(2),i:'0.9–1.1',s:rate(icd/ew,.9,1.1,.1)},
     {n:'Midface ratio',d:'Pupil-to-lip height ÷ distance between pupils',v:mid.toFixed(2),i:'0.85–1.0',s:rate(mid,.85,1.0,.12)},
     {n:'Jaw / cheek width',d:'Jaw width ÷ cheekbone width',v:jc.toFixed(2),i:male?'0.78–0.92':'0.70–0.85',s:male?rate(jc,.78,.92,.06):rate(jc,.70,.85,.06)},
-    {n:'Face length / width',d:'Forehead top to chin ÷ cheekbone width',v:len.toFixed(2),i:'1.3–1.5',s:rate(len,1.3,1.5,.12)},
+    {n:'Mouth / nose width',d:'Mouth width ÷ width of the nostrils',v:mn.toFixed(2),i:'1.4–1.7',s:rate(mn,1.4,1.7,.2)},
     {n:'Symmetry',d:'How closely left and right landmarks match',v:Math.round(sym)+'%',i:'90%+',s:sym>=90?'good':sym>=84?'ok':'off'}
   ];
   res.x={th,tls};return res;
@@ -425,7 +426,7 @@ function frontCalc(lm,W,H){
 /* ---------- photo viewer ---------- */
 const V={img:null,layer:'thirds'};
 const C1='#5eead4',C2='#fbbf24',C3='#a78bfa',C4='#f472b6';
-const LAYERS=[['thirds','Thirds',C1,'Forehead top, brows, nose base and chin. Each third should be close to 33%. The top line is where the detected face ends, not your real hairline, so judge the middle and lower thirds first.'],
+const LAYERS=[['thirds','Thirds',C1,'Brows, nose base and chin. The middle and lower thirds should be about equal (50 / 50). The top third is not measured, because hair usually covers your hairline.'],
   ['eyes','Eyes',C2,'Yellow line = your eye line. White dotted line = level. The angle between them is the canthal tilt (+ means the outer corner sits higher).'],
   ['width','Width',C3,'Cheekbone width and jaw width, plus the FWHR bracket: cheekbone width divided by the height from upper eyelids to upper lip.'],
   ['sym','Symmetry',C4,'Pink line = face midline. The short lines connect matching left/right points; the more level they are, the more symmetric.']];
@@ -452,9 +453,9 @@ function drawView(){
   c.strokeStyle='rgba(255,255,255,.4)';c.lineWidth=1.2;c.stroke();
 
   if(L==='thirds'){
-    const pts=['hairline','brow','nose_base','chin'].map(P),half=D(P('cheek_l'),P('cheek_r'))/2+22;
+    const pts=['brow','nose_base','chin'].map(P),half=D(P('cheek_l'),P('cheek_r'))/2+22;
     pts.forEach(p=>{ln(along(p,-half),along(p,half),C1,[6,4]);dt(p,C1)});
-    [0,1,2].forEach(i=>{const m=along({x:(pts[i].x+pts[i+1].x)/2,y:(pts[i].y+pts[i+1].y)/2},half);lb(Math.round(ms.x.th[i])+'%',m.x,m.y,C1,'right')});
+    [0,1].forEach(i=>{const m=along({x:(pts[i].x+pts[i+1].x)/2,y:(pts[i].y+pts[i+1].y)/2},half);lb(Math.round(ms.x.th[i])+'%',m.x,m.y,C1,'right')});
   }
   if(L==='eyes'){
     [['inner_l','outer_l',-1,0],['inner_r','outer_r',1,1]].forEach(([i,o,dir,ix])=>{
@@ -474,9 +475,9 @@ function drawView(){
     lb('FWHR '+ms[1].v,B.x+8,(T.y+B.y)/2,C3,'left');
   }
   if(L==='sym'){
-    ln(P('hairline'),P('chin'),C4,[6,4],2);
+    ln(P('brow'),P('chin'),C4,[6,4],2);
     ['pupil','mouth','jaw'].forEach(n=>{ln(P(n+'_l'),P(n+'_r'),C4,[],1.5);dt(P(n+'_l'),C4);dt(P(n+'_r'),C4)});
-    lb('Symmetry '+ms[7].v,P('hairline').x,P('hairline').y-14,C4,'center');
+    lb('Symmetry '+ms[7].v,P('brow').x,P('brow').y-14,C4,'center');
   }
   const d=$('ldesc');if(d)d.textContent=LAYERS.find(x=>x[0]===L)[3];
 }
