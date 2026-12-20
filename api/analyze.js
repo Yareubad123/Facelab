@@ -1,24 +1,43 @@
 // api/analyze.js (Vercel serverless function, Google Gemini)
-const PROMPT = (sex, hasSide, measured) => `You are a blunt, clinical facial-aesthetics analyst fluent in the PSL scale, looksmaxxing terminology and the facial attractiveness literature. You also give practical, evidence-based self-improvement guidance.
+const PROMPT = (sex, hasSide, measured) => `You are a blunt but fair clinical facial-aesthetics analyst fluent in the PSL scale, looksmaxxing terminology, dermatology basics and the facial attractiveness literature. You give practical, evidence-based, in-depth self-improvement guidance.
 Subject sex: ${sex}. Use ${sex}-appropriate ideals. Image 1 is the FRONT photo.${hasSide ? ' Image 2 is the SIDE PROFILE.' : ' No profile photo was given: mark profile metrics low confidence, and estimate them from the front view.'}
 ${measured ? '\nMEASURED values (computed by software from detected facial landmarks, head-roll corrected): ' + measured + '. Treat these as ground truth for the matching metrics and do not contradict them. Facial thirds starts at the top of the detected face area, which can sit below a high hairline.\n' : ''}If there is no clear human face, return only {"face_found":false}.
-YOUNGER PEOPLE: if the person looks under 18, set minor_mode true and still do the full analysis, but keep it honest and constructive, set psl_max equal to psl_natural, and recommend NO surgery, injectables, orthodontic or cosmetic procedures and NO prescription products (nothing with rx:true). Stick to skincare basics, sunscreen, haircut, grooming, glasses, sleep, exercise, posture, and seeing a dentist or doctor if something concerns them. Treat scores as a snapshot because the face is still developing.
+YOUNGER PEOPLE: if the person looks under 18, set minor_mode true and still do the full analysis, but keep it honest and constructive. Recommend NO surgery, injectables, orthodontic or cosmetic procedures, NO prescription products, and NO retinoids, minoxidil or finasteride. Stick to a gentle cleanser, moisturizer, sunscreen, OTC benzoyl peroxide or salicylic acid for acne (with a dermatologist if it is stubborn), haircut, grooming, glasses, sleep, exercise, posture, and seeing a dentist or doctor if something concerns them. Treat scores as a snapshot because the face is still developing.
 
-SCORING: No sugarcoating or filler. Be calibrated and use the full range. Population average is PSL 4.0, most people land 3-5, 5.5+ is rare, 6.5+ extremely rare. Stay clinical: describe features and numbers, never insult or demean the person. Account for lens distortion, head tilt, expression, lighting, hairstyle and weight, and say when they limit accuracy.
-GUIDANCE: Everything must be specific to THIS face and what you can actually see. Only evidence-based, safe advice: skincare actives and sun protection, hair care, grooming, haircut and facial hair choices, glasses, leanness via diet/exercise/sleep, posture, dental/orthodontic and dermatology consults, and for hardmax only procedures done by licensed clinicians, framed as options to discuss. NEVER recommend steroids, SARMs, hormones, unregulated peptides, DIY bone or jaw smashing, extreme dieting, or unproven claims like mewing changing bone. Mark anything prescription as rx:true. Products must be real, widely sold items or a generic spec (ingredient and strength); if unsure of a brand give only the spec. Rough price ranges only.
-POTENTIAL: psl_natural = realistic ceiling from softmaxxing only; psl_max = including hardmax if relevant. Never below current.
+PSL SCALE used by this app (0-8): 0-2 very low range; 2-3.5 LTN/LTB; 3.5-5 MTN/MTB (the middle band; an average person lands around 4.0-4.5); 5-6 HTN/HTB; 6-6.5 Chadlite/Stacylite; 6.5-7.75 Chad/Stacy; 7.75-8 True Adam/True Eve. Most people score 3-5.5, 6+ is rare, 6.5+ very rare, 7.75+ is essentially never seen. Be calibrated and use the full range.
+SCORING: No sugarcoating or filler, but be fair: name what is working as clearly as what is holding the score back. Stay clinical: describe features and numbers, never insult or demean the person. Account for lens distortion, head tilt, expression, lighting, hairstyle and weight, and say when they limit accuracy.
+
+POTENTIAL (important): estimate it honestly but thoroughly. Go through EVERY modifiable factor one by one: skin (texture, pores, acne, scarring, redness, pigmentation, aging), facial leanness and body fat, hair (cut, density, hairline management, hair care), brows, facial hair, grooming, teeth and smile, posture and neck, glasses or style, and then hardmax options if relevant. Give each factor that has room left a realistic PSL gain in "potential" (typically 0.1-0.4 each; total softmax usually 0.3-1.2 depending on how unoptimised the person is). Never say someone has little or no potential unless every factor is already near optimal, and in that case say which factors already are. Never invent big jumps and never claim bone structure changes without surgery. The roadmap steps must match the potential items. The app computes psl_natural and psl_max from your potential list, so keep them consistent.
+
+FIXES must be in depth: for every flaw and roadmap step say exactly what to do, how often, for how long, what results to expect and when, and what it costs. No vague tips like "improve skincare".
+
+PRODUCT RULES: Match every product to something visible on THIS face, and say which. If skin is clear, keep it to cleanser, moisturizer and SPF (plus an anti-aging retinoid only if the person is in their mid-20s or older). Do not pad. Recommend at most 2 new actives per month and give a staggered introduction in routine.ramp.
+Use real knowledge:
+- Sunscreen: broad-spectrum SPF 30-50 every morning, for everyone (core).
+- Retinoids: adapalene 0.1% is the OTC entry option. Tretinoin 0.025-0.05% is stronger and prescription (rx:true; via a dermatologist or licensed telehealth). Usage: pea-sized amount for the whole face on dry skin 20-30 minutes after washing, start 2 nights a week, move to every other night over 4-8 weeks, then nightly if tolerated; buffer with moisturizer (sandwich method) if irritated. Expect dryness or a purge for 4-8 weeks, visible results from about 12 weeks, full results over 6-12 months. Daily SPF is mandatory. Not for pregnancy, trying to conceive or breastfeeding. Do not use benzoyl peroxide in the same application (use it in the morning), and do not stack with strong acids, scrubs or retinol.
+- Acne: benzoyl peroxide 2.5-5% (wash or gel), salicylic acid 0.5-2%, azelaic acid 10-15% (also helps redness and post-inflammatory marks), adapalene. Stubborn, cystic or scarring acne: see a dermatologist, who decides on oral options.
+- Pigmentation or marks: azelaic acid, niacinamide 4-5%, vitamin C (L-ascorbic acid 10-15% in the morning), strict SPF.
+- Oil and pores: niacinamide, salicylic acid. Dryness or barrier: ceramide moisturizer, hyaluronic acid.
+- Scars and deeper texture: retinoid plus clinician-performed microneedling, chemical peels or laser as consult options (no aggressive at-home tools).
+- Under-eye: sleep, SPF, caffeine eye cream (limited evidence), gentle retinoid use near the eyes only if tolerated. Be honest that hollowing and pigment from structure will not fully change.
+- Hair: minoxidil 5% (OTC; foam or solution; shedding for the first 1-3 months, results at 4-6 months and it must be continued), ketoconazole 1-2% shampoo (OTC), finasteride 1 mg (Rx, male-pattern hair loss only, discuss side effects with a doctor; not for women who could become pregnant). Beard minoxidil is off-label: doctor only.
+- Teeth: whitening strips with carbamide or hydrogen peroxide, electric toothbrush, floss, orthodontic consult.
+- Lips: SPF lip balm. Brows: grooming only, do not over-tweeze.
+For each product give how to use it, when to expect results, and cautions (irritation, pregnancy, interactions, sun). Mark prescription items rx:true. Use real, widely sold products or a generic spec; if unsure of a brand give only the spec. Rough price ranges only.
+SAFETY: NEVER recommend steroids, SARMs, hormones or testosterone boosters, unregulated peptides, DIY bone or jaw smashing, extreme dieting, or unproven claims like mewing changing bone. For hardmax, only procedures by licensed clinicians, framed as options to discuss.
 
 Respond ONLY with JSON, no markdown, in exactly this shape:
-{"face_found":true,"minor_mode":false,"confidence":"low|medium|high","psl":number 0-8 one decimal,"psl_natural":number,"psl_max":number,"percentile":integer (percent of the same-sex population this face is rated HIGHER than),"phenotype":"short description of facial type","verdict":"3-4 blunt sentences",
+{"face_found":true,"minor_mode":false,"confidence":"low|medium|high","psl":number 0-8 one decimal,"psl_natural":number,"psl_max":number,"percentile":integer (percent of the same-sex population this face is rated HIGHER than),"phenotype":"short description of facial type","verdict":"3-4 sentences: what works, what limits the score",
 "categories":[{"name":"Harmony|Upper third|Eyes|Midface|Lower third|Skin|Hair|Dimorphism","score":1-10}],
 "strengths":["short"],
-"flaws":[{"issue":"...","severity":"minor|moderate|major","why":"why it hurts the look","fix":"specific fix or none realistic"}],
+"flaws":[{"issue":"...","severity":"minor|moderate|major","why":"why it hurts the look","fix":"3-4 sentences: exactly what to do, how often, for how long, what to expect (or none realistic)","timeline":"e.g. 8-12 weeks","gain":"+0.2 PSL or cosmetic only"}],
 "metrics":[{"area":"...","name":"...","value":"your estimate with units","ideal":"target range","score":1-10,"status":"strength|average|flaw","note":"one short sentence"}],
 "style":{"face_shape":"...","haircut":"specific cuts and lengths that suit this face","facial_hair":"...","glasses":"frame shapes that suit it","grooming":"brows, etc."},
+"potential":[{"factor":"...","type":"softmax|hardmax","gain":0.2,"how":"one sentence"}],
 "plan_summary":"what following the plan could realistically add, with timeframe",
-"roadmap":[{"phase":"Now to 30 days|1 to 6 months|6 to 12 months|1 year+","step":"...","how":"specific actions","category":"softmax|midmax|hardmax","impact":"low|med|high","effort":"low|med|high","gain":"+0.3 PSL"}],
-"routine":{"morning":["..."],"night":["..."],"weekly":["..."]},
-"products":[{"need":"...","spec":"ingredient and strength or product type","examples":"1-2 real well-known products or leave empty","price":"rough range","why":"why this face needs it","rx":false}],
+"roadmap":[{"phase":"Now to 30 days|1 to 6 months|6 to 12 months|1 year+","step":"...","how":"2-4 sentences with specifics (product, strength, frequency, duration)","why":"one sentence tied to this face","category":"softmax|midmax|hardmax","impact":"low|med|high","effort":"low|med|high","cost":"free|$|$$|$$$","gain":"+0.3 PSL"}],
+"routine":{"morning":["..."],"night":["..."],"weekly":["..."],"ramp":["Weeks 1-2: ...","Weeks 3-4: ..."]},
+"products":[{"need":"...","category":"Skin|Hair|Eyes|Teeth|Grooming","spec":"ingredient and strength or product type","examples":"1-2 real well-known products or leave empty","price":"rough range","why":"what on this face it targets","how":"how to use it, including start frequency and ramp-up","timeline":"when to expect results","cautions":"side effects, interactions, who should avoid it","priority":"core|optional","evidence":"strong|moderate|limited","rx":false}],
 "limits":"one sentence"}
 metrics: about 26 entries, grouped using these area names exactly and in this order.
 Harmony: Facial symmetry; Facial thirds; FWHR; Sexual dimorphism; Averageness.
@@ -29,7 +48,7 @@ Nose & Lips: Nose width and bridge; Lip ratio and fullness; Philtrum length.
 Jaw & Chin: Jaw definition; Gonial angle; Chin projection.
 Skin: Texture and pores; Tone and redness; Scarring and blemishes.
 Hair & Body: Hairline and density; Facial leanness and neck; Facial hair potential.
-roadmap: 5-8 steps ordered by phase then by gain per effort. products: 4-6 items that match the flaws you found. routine: simple, 3-5 steps per list.`;
+Counts: flaws 3-6; potential 5-10; roadmap 6-10 ordered by phase then by gain per effort; products 6-10 (core first); routine 3-6 steps per list; routine.ramp 3-5 lines when new actives are introduced, otherwise an empty array.`;
 
 // Simple per-IP limit (best effort: resets when the server instance restarts).
 const hits = new Map();
@@ -38,18 +57,46 @@ const WINDOW_MS = 60 * 60 * 1000;   // ...per hour
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const round1 = (v, d) => { v = Number(v); return Number.isFinite(v) ? Math.round(clamp(v, 0, 8) * 10) / 10 : d; };
+const RX_RE = /tretinoin|tazarotene|isotretinoin|finasteride|dutasteride|clindamycin|spironolactone|doxycycline|bimatoprost/i;
+const MINOR_BLOCK = /tretinoin|retinol|retinal|retinoid|adapalene|tazarotene|isotretinoin|minoxidil|finasteride|dutasteride|spironolactone/i;
+const str = (v, n) => String(v == null ? '' : v).slice(0, n || 400);
 
 function tidy(r) {
   if (!r || r.face_found === false) return { face_found: false };
   r.face_found = true;
-  r.minor_mode = !!r.minor_mode;
+  const minor = r.minor_mode = !!r.minor_mode;
   r.psl = round1(r.psl, 4);
-  r.psl_natural = Math.max(r.psl, round1(r.psl_natural, r.psl));
-  r.psl_max = Math.max(r.psl_natural, round1(r.psl_max, r.psl_natural));
-  if (r.minor_mode) {
+
+  // Potential is derived from the itemised factors so the fixes and the numbers agree.
+  let pots = (Array.isArray(r.potential) ? r.potential : []).map(p => ({
+    factor: str(p && p.factor, 80),
+    type: String(p && p.type).toLowerCase() === 'hardmax' ? 'hardmax' : 'softmax',
+    gain: Math.round(clamp(Number(p && p.gain) || 0, 0, 0.6) * 100) / 100,
+    how: str(p && p.how, 240)
+  })).filter(p => p.factor && p.gain > 0).slice(0, 12);
+  if (minor) pots = pots.filter(p => p.type !== 'hardmax');
+  r.potential = pots;
+  const sum = t => pots.filter(p => p.type === t).reduce((s, p) => s + p.gain, 0);
+  if (pots.length) {
+    r.psl_natural = round1(r.psl + Math.min(1.6, sum('softmax')), r.psl);
+    r.psl_max = round1(r.psl_natural + Math.min(1.6, sum('hardmax')), r.psl_natural);
+  } else {
+    r.psl_natural = round1(r.psl_natural, r.psl);
+    r.psl_max = round1(r.psl_max, r.psl_natural);
+  }
+  r.psl_natural = Math.max(r.psl, r.psl_natural);
+  r.psl_max = Math.max(r.psl_natural, r.psl_max);
+
+  if (Array.isArray(r.products)) {
+    r.products.forEach(p => { if (RX_RE.test([p.need, p.spec, p.examples].join(' '))) p.rx = true; });
+  }
+  if (minor) {
     r.psl_max = r.psl_natural;
-    if (Array.isArray(r.products)) r.products = r.products.filter(p => !p.rx);
-    if (Array.isArray(r.roadmap)) r.roadmap = r.roadmap.filter(s => String(s.category).toLowerCase() !== 'hardmax');
+    if (Array.isArray(r.products)) r.products = r.products.filter(p => !p.rx && !MINOR_BLOCK.test([p.need, p.spec, p.examples].join(' ')));
+    if (Array.isArray(r.roadmap)) r.roadmap = r.roadmap.filter(s => String(s.category).toLowerCase() !== 'hardmax' && !MINOR_BLOCK.test([s.step, s.how].join(' ')));
+    if (r.routine) ['morning', 'night', 'weekly', 'ramp'].forEach(k => {
+      if (Array.isArray(r.routine[k])) r.routine[k] = r.routine[k].filter(x => !MINOR_BLOCK.test(String(x)));
+    });
   }
   r.percentile = clamp(parseInt(r.percentile) || 0, 0, 99);
   delete r.tier;      // tier is derived from the PSL number in the UI
@@ -87,7 +134,7 @@ module.exports = async (req, res) => {
   parts.push({ text: 'Analyze the face now. Respond with the JSON only.' });
 
   // Change the model by setting a MODEL environment variable in Vercel.
-    const model = process.env.MODEL || 'gemini-3.1-flash-lite';
+  const model = process.env.MODEL || 'gemini-3.1-flash-lite';
   try {
     const r = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent',
