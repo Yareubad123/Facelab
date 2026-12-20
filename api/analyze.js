@@ -57,7 +57,7 @@ Counts: flaws 3-6; potential 5-10; roadmap 6-10 ordered by phase then by gain pe
 
 // Simple per-IP limit (best effort: resets when the server instance restarts).
 const hits = new Map();
-const LIMIT = 6;                    // analyses per IP...
+const LIMIT = Number(process.env.RATE_LIMIT) || 20; // analyses per IP... (set RATE_LIMIT in Vercel to change)
 const WINDOW_MS = 60 * 60 * 1000;   // ...per hour
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -139,6 +139,8 @@ module.exports = async (req, res) => {
   if (recent.length >= LIMIT) return res.status(429).json({ error: 'Limit reached. Try again in an hour.' });
   recent.push(now);
   hits.set(ip, recent);
+  // Failed attempts should not use up your allowance.
+  const refund = () => { const i = recent.lastIndexOf(now); if (i >= 0) recent.splice(i, 1); };
 
   parts.push({ text: 'Analyze the face now. Respond with the JSON only.' });
 
@@ -159,6 +161,7 @@ module.exports = async (req, res) => {
     );
     const data = await r.json();
     if (!r.ok) {
+      refund();
       console.error('Gemini error', r.status, JSON.stringify(data));
       const quota = r.status === 429;
       return res.status(quota ? 429 : 502).json({
@@ -166,6 +169,7 @@ module.exports = async (req, res) => {
       });
     }
     if (data.promptFeedback && data.promptFeedback.blockReason) {
+      refund();
       return res.status(422).json({ error: 'The AI blocked this photo. Try a different one.' });
     }
     const cand = (data.candidates || [])[0] || {};
@@ -173,6 +177,7 @@ module.exports = async (req, res) => {
     const out = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
     return res.status(200).json(tidy(out));
   } catch (err) {
+    refund();
     console.error(err);
     return res.status(502).json({ error: 'Could not read the analysis. Try again.' });
   }
